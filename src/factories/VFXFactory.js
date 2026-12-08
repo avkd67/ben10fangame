@@ -371,6 +371,29 @@ export class VFXFactory {
     }
 
     /**
+     * Disegna una saetta zig-zag luminosa tra due punti 3D per gli attacchi elettrici.
+     */
+    spawnLightningBolt(startPos, endPos, colorHex = 0x3498db, life = 10) {
+        const segments = 7;
+        const points = [];
+        for (let i = 0; i <= segments; i++) {
+            const t = i / segments;
+            const p = new THREE.Vector3().lerpVectors(startPos, endPos, t);
+            p.y += 0.9;
+            if (i > 0 && i < segments) {
+                p.x += (Math.random() - 0.5) * 0.95;
+                p.y += (Math.random() - 0.5) * 0.65;
+                p.z += (Math.random() - 0.5) * 0.95;
+            }
+            points.push(p);
+        }
+        const geo = new THREE.BufferGeometry().setFromPoints(points);
+        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colorHex }));
+        this.scene.add(line);
+        this.tempVisuals.push({ mesh: line, life });
+    }
+
+    /**
      * Disegna una linea rosa temporanea tra Upchuck e il nemico appena catturato.
      * @param {THREE.Vector3} startPos - Posizione del giocatore.
      * @param {THREE.Vector3} endPos - Posizione del nemico ingoiato.

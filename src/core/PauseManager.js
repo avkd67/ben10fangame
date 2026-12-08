@@ -6,9 +6,11 @@
 export class PauseManager {
     /**
      * @param {EventBus} events - Bus eventi centrale per notificare cambi di stato.
+     * @param {Game} [game] - Istanza principale del gioco (per controllare lo stato attivo).
      */
-    constructor(events) {
+    constructor(events, game = null) {
         this.events = events;
+        this.game = game;
         this.isManualPaused = false;
         this.freezeFrames = 0;
         this._onFreezeComplete = null;
@@ -75,11 +77,14 @@ export class PauseManager {
     }
 
     /**
-     * Intercetta il tasto ESC per attivare/disattivare la pausa.
+     * Intercetta il tasto ESC per attivare/disattivare la pausa solo durante il gameplay attivo.
      * @param {KeyboardEvent} e
      */
     _handleKeyDown(e) {
         if (e.key === 'Escape') {
+            if (this.game && (this.game.gameState !== 'PLAYING' || !this.game.input.gameplayActive || this.game.input.menuOpen)) {
+                return;
+            }
             e.preventDefault();
             this.toggleManualPause();
         }

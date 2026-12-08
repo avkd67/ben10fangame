@@ -3,7 +3,7 @@
  * SCOPO: Gestisce il personaggio controllato dall'utente (Ben Tennyson e le sue trasformazioni).
  * Coordina movimento WASD relativo alla direzione del mouse, sistema HP (2000 Ben con rigenerazione
  * alla trasformazione, 5000 Alieni con detrasformazione alla morte), barra vita 3D a vista,
- * abilità speciali, timer Omnitrix con lampeggiamento sul bordo schermo e bolla nera di transizione.
+ * delega le abilità speciali agli XAbility, timer Omnitrix con lampeggiamento sul bordo schermo e bolla nera di transizione.
  */
 import * as THREE from 'three';
 import { BEN_CONFIG } from '../data/aliens.js';
@@ -53,7 +53,6 @@ export class Player {
         this._transitionTick = null;
         this._blinkPhase = 0;
 
-        this.heatblastConeTick = 0;
         this.sphereGeo = new THREE.SphereGeometry(0.95, 20, 20);
         this.rollMesh = null;
 
@@ -136,6 +135,19 @@ export class Player {
         if (this.currentModelGroup) {
             this.currentModelGroup.visible = true;
         }
+    }
+
+    /**
+     * Avvia la fisica a due stadi per lo swing con liana o bende (es. Wildvine, Snare-oh).
+     * @param {number} [tetherColor=0x27ae60] - Colore esadecimale della liana/benda.
+     */
+    startSwing(tetherColor = 0x27ae60) {
+        if (this.swingPhase !== 'none') return;
+        this.swingPhase = 'jumping';
+        this.swingTimer = 14;
+        this.velocityY = 0.34;
+        this.isGrounded = false;
+        this.game.vfx.vineMat.color.setHex(tetherColor);
     }
 
     /**
@@ -389,7 +401,7 @@ export class Player {
     }
 
     /**
-     * Esegue l'attacco caricato (Hold E): onda d'urto rotante a 360° o anello di cristalli.
+     * Esegue l'attacco caricato (Hold E): onda d'urto rotante a 360° o effetto personalizzato dell'eroe.
      */
     triggerHoldPrimarySpin() {
         const cfg = this.activeAlien || BEN_CONFIG;
@@ -402,10 +414,6 @@ export class Player {
 
         if (cfg.spinAnim && !possessed) {
             this.spinVisualFrames = 18;
-        }
-
-        if (cfg.spinCrystals) {
-            this.game.vfx.spawnDiamondSpikes(activeM.position, effectiveRange, 32, true);
         }
 
         this.game.vfx.showSpinRing(activeM.position, effectiveRange, color, 18);
@@ -423,99 +431,16 @@ export class Player {
     }
 
     /**
-     * Attiva il potere secondario unico dell'alieno (tasto F o Click destro).
+     * Attiva il potere secondario unico dell'alieno (tasto F o Click destro) delegando all'handler.
      */
     triggerSecondary() {
-        const alien = this.activeAlien;
-        if (!alien) {
+        if (!this.activeAlien) {
             this.triggerPrimarySemicircle();
             return;
         }
 
         if (this.activeHandler && this.activeHandler.onSecondary) {
             this.activeHandler.onSecondary(this);
-            return;
-        }
-
-        const type = alien.secondaryType;
-        const forward = this.getForwardVector();
-        const secDmg = alien.secondaryDmg || 1000;
-
-        if (type === 'boulder') {
-            const spawnPos = this.position.clone();
-            spawnPos.y += 1.0;
-            this.game.spawnProjectile({
-                pos: spawnPos,
-                dir: forward,
-                speed: 0.34,
-                life: 95,
-                dmg: secDmg,
-                hitRadius: 1.7,
-                isBoulder: true
-            });
-        } else if (type === 'cone_hold') {
-            this._fireConeTick(alien.coneColor || 0xff5722, 6.8, secDmg, 1.4);
-        } else if (type === 'xlr8_flurry') {
-            this.game.spawnHazardZone({
-                pos: new THREE.Vector3(this.position.x, 0.08, this.position.z),
-                radius: 7.8,
-                duration: 75,
-                tickRate: 10,
-                dmg: Math.round(secDmg / 4),
-                knockback: 0.3,
-                colorHex: 0x3498db
-            });
-        } else if (type === 'diamond_field') {
-            const center = new THREE.Vector3(
-                this.position.x + forward.x * 4.5,
-                0.08,
-                this.position.z + forward.z * 4.5
-            );
-            this.game.spawnHazardZone({
-                pos: center,
-                radius: 3.8,
-                duration: 240,
-                tickRate: 30,
-                dmg: Math.round(secDmg / 2),
-                knockback: 0.8,
-                colorHex: 0x00ffff,
-                withCrystals: true
-            });
-        } else if (type === 'cone') {
-            this._fireConeTick(alien.coneColor || 0x8e44ad, 6.5, secDmg, 2.2);
-        } else if (type === 'projectile') {
-            const spawnPos = this.position.clone();
-            spawnPos.y += 0.9;
-            this.game.spawnProjectile({
-                pos: spawnPos,
-                dir: forward,
-                speed: 0.40,
-                life: 85,
-                dmg: secDmg,
-                hitRadius: 1.3,
-                colorHex: alien.projColor || 0x2ecc71
-            });
-        }
-    }
-
-    /**
-     * Proietta un cono energetico/fiammeggiante davanti al giocatore.
-     */
-    _fireConeTick(colorHex, range, dmg, knockback) {
-        this.game.vfx.showCone(this.position, this.root.rotation.y, colorHex, 12);
-        const forward = this.getForwardVector();
-        const maxAngle = Math.PI / 4;
-
-        for (let i = this.game.enemies.length - 1; i >= 0; i--) {
-            const toEnemy = new THREE.Vector3().subVectors(this.game.enemies[i].mesh.position, this.position);
-            toEnemy.y = 0;
-            const dist = toEnemy.length();
-            if (dist <= range && dist > 0.01) {
-                toEnemy.normalize();
-                if (forward.angleTo(toEnemy) <= maxAngle) {
-                    this.game.damageEnemy(i, dmg, knockback);
-                }
-            }
         }
     }
 
@@ -531,77 +456,22 @@ export class Player {
     }
 
     /**
-     * Attiva la mossa speciale legata al tasto SHIFT.
+     * Attiva la mossa speciale legata al tasto SHIFT delegando all'handler dell'alieno attivo.
      */
     handleShiftPress() {
         if (!this.activeAlien) return;
-        const id = this.activeAlien.id;
-
         if (this.activeHandler && this.activeHandler.onShiftPress) {
             this.activeHandler.onShiftPress(this);
-            return;
-        }
-
-        if (id === 'cannonbolt') {
-            this.isRolling = true;
-            this.currentModelGroup.visible = false;
-            if (!this.rollMesh) {
-                this.rollMesh = new THREE.Mesh(
-                    this.sphereGeo,
-                    new THREE.MeshStandardMaterial({ color: 0xf1c40f })
-                );
-                this.rollMesh.scale.set(1.25, 1.25, 1.25);
-                this.rollMesh.position.y = 1.15;
-                this.rollMesh.castShadow = true;
-            }
-            this.root.add(this.rollMesh);
-            return;
-        }
-
-        if (this.activeAlien.canSwing && this.swingPhase === 'none') {
-            this.swingPhase = 'jumping';
-            this.swingTimer = 14;
-            this.velocityY = 0.34;
-            this.isGrounded = false;
-            this.game.vfx.vineMat.color.setHex(this.activeAlien.tetherColor || 0x27ae60);
-            return;
-        }
-
-        if (id === 'ghostfreak') {
-            this.isIntangible = true;
-            this._setModelOpacity(0.28);
         }
     }
 
     /**
-     * Termina le abilità sostenute su SHIFT al rilascio del tasto.
+     * Termina le abilità sostenute su SHIFT al rilascio del tasto delegando all'handler attivo.
      */
     handleShiftRelease() {
         if (!this.activeAlien) return;
-        const id = this.activeAlien.id;
-
-        if (id === 'cannonbolt' && this.isRolling) {
-            this._cleanupRollState();
-        }
-
-        if (id === 'ghostfreak' && this.isIntangible) {
-            this.releaseGhostfreakPhase();
-        }
-    }
-
-    /**
-     * Riporta Ghostfreak allo stato opaco scatenando un'onda d'urto viola.
-     */
-    releaseGhostfreakPhase() {
-        this.isIntangible = false;
-        this._setModelOpacity(1.0);
-        this.game.vfx.showSpinRing(this.position, 4.8, 0x9b59b6, 18);
-
-        const dmg = (this.activeAlien && this.activeAlien.shiftDmg) ? this.activeAlien.shiftDmg : 1000;
-        for (let i = this.game.enemies.length - 1; i >= 0; i--) {
-            if (this.position.distanceTo(this.game.enemies[i].mesh.position) <= 4.8) {
-                this.game.damageEnemy(i, dmg, 2.4);
-            }
+        if (this.activeHandler && this.activeHandler.onShiftRelease) {
+            this.activeHandler.onShiftRelease(this);
         }
     }
 
@@ -700,18 +570,7 @@ export class Player {
             this.game.vfx.updateChargeRing(activeM.position, 0, false);
         }
 
-        // 2. Getto di fiamme continuo di Heatblast mentre si tiene premuto F
-        if (input.secondaryHeld && this.activeAlien && this.activeAlien.secondaryType === 'cone_hold') {
-            this.game.vfx.showCone(this.position, this.root.rotation.y, 0xff5722, 6);
-            this.heatblastConeTick++;
-            if (this.heatblastConeTick >= 15) {
-                this.heatblastConeTick = 0;
-                const tickDmg = Math.round((this.activeAlien.secondaryDmg || 1000) / 3);
-                this._fireConeTick(0xff5722, 6.8, tickDmg, 0.9);
-            }
-        }
-
-        // 3. Rotazione del personaggio verso il cursore del mouse
+        // 2. Rotazione del personaggio verso il cursore del mouse
         if (this.spinVisualFrames > 0) {
             this.spinVisualFrames--;
             this.root.rotation.y += 0.55;
@@ -726,7 +585,7 @@ export class Player {
             }
         }
 
-        // 4. Movimento WASD relativo a dove guarda il mouse
+        // 3. Movimento WASD relativo a dove guarda il mouse
         const move = input.getMovementVector();
         const currentSpeed = this.isRolling ? 0.36 : this.speed;
 
@@ -750,7 +609,7 @@ export class Player {
             }
         }
 
-        // 5. Fisica a due stadi per lo swing di Wildvine e Snare-oh
+        // 4. Fisica a due stadi per lo swing di Wildvine e Snare-oh
         if (this.swingPhase === 'jumping') {
             this.swingTimer--;
             this.position.y += this.velocityY;
@@ -789,7 +648,7 @@ export class Player {
             }
         }
 
-        // 6. Fisica verticale standard (Salto, gravità e volo continuo con SPACE)
+        // 5. Fisica verticale standard (Salto, gravità e volo continuo con SPACE)
         const upg = this.game.abilities.get('upgrade');
         const possessed = upg ? upg.possessed : null;
 
@@ -816,17 +675,17 @@ export class Player {
             this.position.set(activeM.position.x, 0, activeM.position.z);
         }
 
-        // 7. Mantiene il giocatore dentro i confini [-24, 24] dell'arena
+        // 6. Mantiene il giocatore dentro i confini [-24, 24] dell'arena
         activeM.position.x = THREE.MathUtils.clamp(activeM.position.x, -24, 24);
         activeM.position.z = THREE.MathUtils.clamp(activeM.position.z, -24, 24);
 
         if (this.activeHandler && this.activeHandler.onUpdate) {
-            this.activeHandler.onUpdate(this);
+            this.activeHandler.onUpdate(this, input);
         }
 
         if (this.rollHitCooldown > 0) this.rollHitCooldown--;
 
-        // 8. Aggiorna timer Omnitrix, lampeggiamento bordo schermo e cooldown
+        // 7. Aggiorna timer Omnitrix, lampeggiamento bordo schermo e cooldown
         this._updateOmnitrixTimer();
     }
 }

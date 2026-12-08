@@ -2,7 +2,7 @@
  * FILE: src/ui/UIManager.js
  * SCOPO: Gestisce tutta l'interfaccia utente 2D (Menù Principale, schermata Options per i
  * 10 alieni preferiti, HUD, barra HP, barra Boss, timer Omnitrix, lampeggiamento bordo
- * schermo negli ultimi secondi, griglia selezione alieni, menu di pausa ESC).
+ * schermo negli ultimi secondi, griglia selezione alieni, menu di pausa e schermata You Lose).
  */
 import { ALIENS } from '../data/aliens.js';
 
@@ -13,13 +13,16 @@ export class UIManager {
      * Collega i riferimenti DOM dell'HUD e registra i listener sugli eventi del gioco.
      * @param {EventBus} events - Bus eventi centrale.
      * @param {InputManager} input - Gestore input per sincronizzare menuOpen.
-     * @param {Object} callbacks - Oggetto con callback { onSelectAlien, onStartMode }.
+     * @param {Object} callbacks - Oggetto con callback { onSelectAlien, onStartMode, onReturnToMenu }.
      */
     constructor(events, input, callbacks = {}) {
         this.events = events;
         this.input = input;
         this.onSelectAlien = callbacks.onSelectAlien;
         this.onStartMode = callbacks.onStartMode;
+        this.onReturnToMenu = callbacks.onReturnToMenu;
+        this.lastMode = 'infinite';
+        this.isGameOverOpen = false;
 
         // Carica i 10 preferiti salvati (array di ID alieni, max 10)
         this.favoriteIds = this._loadFavorites();
@@ -55,7 +58,7 @@ export class UIManager {
         // Elemento timer Omnitrix
         this.omnitrixEl = document.getElementById('omnitrix') || document.getElementById('omnitrix-status') || this._createOmnitrixTimerElement();
 
-        // Griglia / menu selezione alieni (supporta entrambi i possibili ID dell'HTML)
+        // Griglia / menu selezione alieni
         this.menuEl = document.getElementById('omnitrix-menu') || document.getElementById('alien-menu');
         this.gridEl = document.getElementById('alien-grid');
         this.closeBtn = document.getElementById('close-menu-btn') || document.getElementById('close-omnitrix');
@@ -63,8 +66,11 @@ export class UIManager {
         // Overlay lampeggiamento rosso sul bordo dello schermo
         this.screenBlinkOverlay = this._createScreenBlinkOverlay();
 
-        // Overlay pausa manuale (ESC)
+        // Overlay pausa manuale (ESC) in inglese
         this.pauseOverlay = this._createPauseOverlay();
+
+        // Overlay Game Over ("YOU LOSE")
+        this.gameOverOverlay = this._createGameOverOverlay();
 
         this._initMainMenu();
         this._buildAlienGrid();
@@ -107,6 +113,28 @@ export class UIManager {
     }
 
     /**
+     * Mostra la schermata del Menù Principale e nasconde HUD e overlay di gioco.
+     */
+    showMainMenu() {
+        this.isGameOverOpen = false;
+        if (this.pauseOverlay) this.pauseOverlay.style.display = 'none';
+        if (this.gameOverOverlay) this.gameOverOverlay.style.display = 'none';
+        if (this.bossHudEl) this.bossHudEl.classList.add('hidden');
+        if (this.hudEl) this.hudEl.classList.add('hidden');
+        if (this.controlsEl) this.controlsEl.classList.add('hidden');
+        if (this.menuEl) this.menuEl.style.display = 'none';
+        if (this.screenBlinkOverlay) this.screenBlinkOverlay.style.opacity = '0';
+
+        if (this.mainMenuEl) this.mainMenuEl.classList.remove('hidden');
+        if (this.mainMenuOptionsEl) this.mainMenuOptionsEl.classList.add('hidden');
+        if (this.mainMenuHomeEl) this.mainMenuHomeEl.classList.remove('hidden');
+
+        if (typeof this.onReturnToMenu === 'function') {
+            this.onReturnToMenu();
+        }
+    }
+
+    /**
      * Collega i pulsanti del Menù Principale e della schermata Options.
      */
     _initMainMenu() {
@@ -114,6 +142,8 @@ export class UIManager {
             this.modeButtonsEl.querySelectorAll('[data-mode]').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const mode = btn.getAttribute('data-mode') || 'infinite';
+                    this.lastMode = mode;
+                    this.isGameOverOpen = false;
                     if (this.mainMenuEl) this.mainMenuEl.classList.add('hidden');
                     if (this.hudEl) this.hudEl.classList.remove('hidden');
                     if (this.controlsEl) this.controlsEl.classList.remove('hidden');
@@ -239,21 +269,94 @@ export class UIManager {
     }
 
     /**
-     * Crea l'overlay grafico per la pausa manuale con tasto ESC.
+     * Crea l'overlay grafico per la pausa manuale con tasto ESC in inglese
+     * con tasti CONTINUE e MENU (cliccare ovunque sullo schermo equivale a CONTINUE).
      */
     _createPauseOverlay() {
         const overlay = document.createElement('div');
         overlay.id = 'pause-overlay';
         overlay.style.cssText = `
-            position: fixed; inset: 0; background: rgba(10, 14, 20, 0.72);
+            position: fixed; inset: 0; background: rgba(10, 14, 20, 0.78);
             display: none; flex-direction: column; align-items: center; justify-content: center;
-            color: #ffffff; font-family: sans-serif; z-index: 2000; backdrop-filter: blur(4px);
+            color: #ffffff; font-family: sans-serif; z-index: 2000; backdrop-filter: blur(5px);
+            cursor: pointer;
         `;
         overlay.innerHTML = `
-            <h1 style="font-size: 3rem; letter-spacing: 4px; margin: 0 0 12px 0; color: #2ecc71;">PAUSA</h1>
-            <p style="font-size: 1.1rem; opacity: 0.85;">Premi <b>ESC</b> per riprendere</p>
+            <div class="menu-box" style="cursor: default;">
+                <h1 style="font-size: 2.6rem; letter-spacing: 4px; margin: 0 0 8px 0; color: #2ecc71;">PAUSED</h1>
+                <p class="menu-subtitle" style="margin-bottom: 24px;">Press <b>ESC</b> or click anywhere to resume</p>
+                <div class="menu-buttons">
+                    <button type="button" class="menu-btn primary" id="btn-pause-continue">CONTINUE</button>
+                    <button type="button" class="menu-btn danger" id="btn-pause-menu">MENU</button>
+                </div>
+            </div>
         `;
         document.body.appendChild(overlay);
+
+        const resumeGame = () => {
+            overlay.style.display = 'none';
+            this.events.emit('ui:requestResume');
+        };
+
+        // Cliccare ovunque sullo sfondo o su CONTINUE riprende la partita
+        overlay.addEventListener('click', (e) => {
+            if (e.target.id === 'btn-pause-menu') return;
+            resumeGame();
+        });
+
+        const menuBtn = overlay.querySelector('#btn-pause-menu');
+        if (menuBtn) {
+            menuBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.showMainMenu();
+            });
+        }
+
+        return overlay;
+    }
+
+    /**
+     * Crea la schermata di sconfitta ("YOU LOSE") con i pulsanti TRY AGAIN e MENU.
+     */
+    _createGameOverOverlay() {
+        const overlay = document.createElement('div');
+        overlay.id = 'gameover-overlay';
+        overlay.style.cssText = `
+            position: fixed; inset: 0; background: rgba(15, 6, 8, 0.84);
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            color: #ffffff; font-family: sans-serif; z-index: 2500; backdrop-filter: blur(6px);
+        `;
+        overlay.innerHTML = `
+            <div class="menu-box" style="border-color: #e74c3c; box-shadow: 0 0 45px rgba(231, 76, 60, 0.45);">
+                <h1 style="font-size: 2.8rem; letter-spacing: 4px; margin: 0 0 8px 0; color: #ff4757;">YOU LOSE</h1>
+                <p id="gameover-stats" class="menu-subtitle" style="font-size: 14px; color: #ecf0f1; margin-bottom: 24px;">Wave: 1 | Score: 0</p>
+                <div class="menu-buttons">
+                    <button type="button" class="menu-btn primary" id="btn-gameover-retry">TRY AGAIN</button>
+                    <button type="button" class="menu-btn danger" id="btn-gameover-menu">MENU</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+
+        const retryBtn = overlay.querySelector('#btn-gameover-retry');
+        if (retryBtn) {
+            retryBtn.addEventListener('click', () => {
+                this.isGameOverOpen = false;
+                overlay.style.display = 'none';
+                if (this.bossHudEl) this.bossHudEl.classList.add('hidden');
+                if (typeof this.onStartMode === 'function') {
+                    this.onStartMode(this.lastMode || 'infinite');
+                }
+            });
+        }
+
+        const menuBtn = overlay.querySelector('#btn-gameover-menu');
+        if (menuBtn) {
+            menuBtn.addEventListener('click', () => {
+                this.showMainMenu();
+            });
+        }
+
         return overlay;
     }
 
@@ -304,10 +407,10 @@ export class UIManager {
     }
 
     /**
-     * Registra i listener sull'EventBus per sincronizzare HUD, timer, lampeggiamenti, boss e pausa.
+     * Registra i listener sull'EventBus per sincronizzare HUD, timer, lampeggiamenti, boss, pausa e Game Over.
      */
     _bindEvents() {
-        // Permette di chiudere il menu Omnitrix con Q/ESC (nessuna scorciatoia numerica dentro Q)
+        // Permette di chiudere il menu Omnitrix con Q/ESC
         this.events.on('input:menuKey', (code) => {
             if (!this.input || !this.input.menuOpen) return;
             if (code === 'KeyQ' || code === 'Escape') {
@@ -378,10 +481,23 @@ export class UIManager {
             }
         });
 
-        // Overlay pausa manuale ESC (non si apre se il menu alieni è già aperto)
+        // Overlay pausa manuale ESC (non si apre se è attiva la schermata You Lose)
         this.events.on('game:pauseChanged', ({ paused }) => {
             if (this.pauseOverlay) {
-                this.pauseOverlay.style.display = paused ? 'flex' : 'none';
+                this.pauseOverlay.style.display = (paused && !this.isGameOverOpen) ? 'flex' : 'none';
+            }
+        });
+
+        // Schermata YOU LOSE alla morte di Ben
+        this.events.on('game:over', ({ score, wave }) => {
+            this.isGameOverOpen = true;
+            if (this.pauseOverlay) this.pauseOverlay.style.display = 'none';
+            if (this.gameOverOverlay) {
+                const statsEl = this.gameOverOverlay.querySelector('#gameover-stats');
+                if (statsEl) {
+                    statsEl.innerText = `Wave Reached: ${wave}  |  Final Score: ${score}`;
+                }
+                this.gameOverOverlay.style.display = 'flex';
             }
         });
 

@@ -49,24 +49,26 @@ export class Game {
         // Punteggio accumulato nella partita corrente
         this.score = 0;
 
-        // Gestore dell'interfaccia utente (firma originale del tuo progetto)
+        // Stato globale dell'applicazione ('MENU' | 'PLAYING') e modalità attiva
+        this.gameState = 'MENU';
+        this.currentMode = null;
+
+        // Gestore dell'interfaccia utente
         this.ui = new UIManager(this.events, this.input, {
             onSelectAlien: (alien) => this.player.transform(alien),
-            onStartMode: (mode) => this.startMode(mode)
+            onStartMode: (mode) => this.startMode(mode),
+            onReturnToMenu: () => this.returnToMenu()
         });
 
         // Gestore delle ondate di nemici e spawn dei Boss
         this.waveManager = new WaveManager(this);
-        this._bindGameplayInputs();
 
         // Gestore pausa manuale (ESC) e freeze per trasformazione/detrasformazione
-        this.pauseManager = new PauseManager(this.events);
+        this.pauseManager = new PauseManager(this.events, this);
 
-        this.gameState = 'MENU'; // 'MENU' | 'PLAYING'
-        this.currentMode = null; // 'infinite' | 'story' | ...
-        this.score = 0;
+        this._bindGameplayInputs();
 
-        // Nascondi il player finché non inizia una partita
+        // Nascondi il player finché non inizia una partita dal Menù Principale
         this.player.root.visible = false;
     }
 
@@ -75,19 +77,41 @@ export class Game {
      * @returns {boolean}
      */
     _canAct() {
-        if (this.gameState !== 'PLAYING') return;
+        if (this.gameState !== 'PLAYING') return false;
         return !this.input.menuOpen &&
             !this.pauseManager.isFrozen &&
             !this.player.isTransitioning;
     }
 
     /**
-     * Avvia una modalità dal Menù Principale ('infinite', 'story', ecc.).
+     * Rimuove dall'arena tutti i nemici, proiettili e zone di pericolo attive.
+     */
+    clearEntities() {
+        this.enemies.forEach(e => e.destroy());
+        this.enemies = [];
+        this.projectiles.forEach(p => p.destroy());
+        this.projectiles = [];
+        this.hazardZones.forEach(h => h.destroy());
+        this.hazardZones = [];
+    }
+
+    /**
+     * Avvia una modalità dal Menù Principale o da "Try Again" ('infinite', 'story', ecc.).
+     * @param {string} mode - Identificativo modalità.
      */
     startMode(mode = 'infinite') {
         this.currentMode = mode;
         this.gameState = 'PLAYING';
         this.input.gameplayActive = true;
+        this.input.menuOpen = false;
+        this.input.resetAll();
+
+        if (this.pauseManager.isManualPaused) {
+            this.pauseManager.toggleManualPause(false);
+        }
+
+        this.clearEntities();
+
         this.score = 0;
         this.events.emit('score:changed', 0);
 
@@ -102,21 +126,31 @@ export class Game {
     }
 
     /**
-     * Riporta il gioco al Menù Principale pulendo entità attive.
+     * Riporta il gioco al Menù Principale ripulendo nemici, proiettili e stato di pausa.
      */
     returnToMenu() {
         this.gameState = 'MENU';
         this.currentMode = null;
         this.input.gameplayActive = false;
+        this.input.menuOpen = false;
+        this.input.resetAll();
+
+        if (this.pauseManager.isManualPaused) {
+            this.pauseManager.toggleManualPause(false);
+        }
+
+        this.clearEntities();
+        this.player.reset();
         this.player.root.visible = false;
-        this.clearEntities(); // Rimuove nemici, proiettili e hazard zones rimasti
+        this.waveManager.reset();
     }
 
     /**
-     * Collega gli eventi emessi da InputManager alle azioni del giocatore.
+     * Collega gli eventi emessi da InputManager e UIManager alle azioni del giocatore.
      */
     _bindGameplayInputs() {
         this.events.on('input:omnitrix', () => {
+            if (this.gameState !== 'PLAYING' || !this.input.gameplayActive) return;
             if (this.pauseManager.isFrozen || this.player.isTransitioning) return;
             if (this.player.activeAlien) {
                 this.player.revertToBen(true, true);
@@ -144,6 +178,13 @@ export class Game {
         this.events.on('input:blur', () => {
             if (this.player.isIntangible) this.player.releaseGhostfreakPhase();
             if (this.player.isRolling) this.player.handleShiftRelease();
+        });
+
+        // Riprende la partita cliccando CONTINUE o sullo schermo nella schermata PAUSED
+        this.events.on('ui:requestResume', () => {
+            if (this.pauseManager.isManualPaused) {
+                this.pauseManager.toggleManualPause(false);
+            }
         });
 
         // Trasformazione rapida con tasti 1-9, 0 (consentita SOLO in forma umana e a cooldown 0)
@@ -211,33 +252,23 @@ export class Game {
     }
 
     /**
-     * Applica un colpo al giocatore: se è un alieno e muore si detrasforma; se Ben muore riavvia la partita.
+     * Applica un colpo al giocatore: se è un alieno e muore si detrasforma;
+     * se Ben muore pulisce l'arena e mostra la schermata "YOU LOSE".
      * @param {number} amount - Quantità di danno subito dal giocatore.
      */
     handlePlayerHit(amount = 250) {
         const benDefeated = this.player.takeDamage(amount);
         if (!benDefeated) return;
 
-        alert(`Defeated! Final Score: ${this.score} | Wave Reached: ${this.waveManager.wave}`);
+        this.input.gameplayActive = false;
         this.input.resetAll();
+        this.clearEntities();
 
-        this.enemies.forEach(e => e.destroy());
-        this.enemies = [];
-        this.projectiles.forEach(p => p.destroy());
-        this.projectiles = [];
-        this.hazardZones.forEach(h => h.destroy());
-        this.hazardZones = [];
-
-        if (!this.isPlaying) return;
-        if (this.input.menuOpen) return;
-        this.score = 0;
-        this.isPlaying = false;
-        this.gameMode = 'infinite';
-
-        this.events.emit('score:changed', 0);
-
-        this.player.reset();
-        this.waveManager.reset();
+        this.pauseManager.toggleManualPause(true);
+        this.events.emit('game:over', {
+            score: this.score,
+            wave: this.waveManager ? this.waveManager.wave : 1
+        });
     }
 
     /**

@@ -72,7 +72,7 @@ export const ALIENS = [
         id: 'stinkfly', name: 'Stinkfly', modelPath: 'assets/models/aliens/stinkfly.glb',
         color: 0x8bc34a, scale: [1.2, 1.6, 1.4], maxHp: 5000, speed: 0.18,
         primaryDmg: 500, primaryRange: 2.8, spinDmg: 500, spinRange: 3.8, secondaryDmg: 1000, shiftDmg: 1000,
-        spinAnim: true, primaryColor: 0xcddc39, secondaryType: 'boulder', canFly: true,
+        spinAnim: true, primaryColor: 0xcddc39, secondaryType: 'acid_pool', canFly: true,
         desc: 'E: Fist (500) | Hold E: Spin (500) | F: Throw Boulder (1000) | SPACE: Fly'
     },
     {
