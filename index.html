@@ -1,0 +1,72 @@
+<!--
+  FILE: index.html
+  SCOPO: Struttura HTML principale dell'applicazione. Definisce i contenitori dell'interfaccia
+  utente (vignettatura rossa di scarica Omnitrix, HUD con barra vita di Ben/Alieno, barra vita
+  del Boss, menu Omnitrix e legenda comandi) e configura l'importmap per Three.js.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Ben 10 - 3D Omnitrix</title>
+    <!-- Foglio di stile principale per posizionamento HUD, barre HP, animazioni e tema grafico -->
+    <link rel="stylesheet" href="styles/main.css">
+    <!-- Mappa dei moduli ES6 per risolvere 'three' e 'three/addons/' senza bundler -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <!-- Overlay a tutto schermo per il lampeggiamento rosso sfocato ai bordi quando l'Omnitrix sta per scaricarsi -->
+    <div id="low-energy-vignette"></div>
+
+    <!-- Pannello HUD principale in alto a sinistra con punteggio, ondata, forma attiva, HP e timer -->
+    <div id="hud">
+        <div id="score">Score: 0</div>
+        <div id="wave-info">Wave: 1</div>
+        <div id="form-name">Form: Ben Tennyson</div>
+
+        <!-- Barra della vita sull'HUD per Ben (2000 HP) o per l'Alieno attivo (5000 HP) -->
+        <div class="player-hp-container">
+            <div class="player-hp-bar-bg">
+                <div id="player-hp-fill"></div>
+            </div>
+            <div id="player-hp-text">HP: 2000 / 2000</div>
+        </div>
+
+        <div id="omnitrix">OMNITRIX READY (Press Q)</div>
+        <div id="ability-hint">E / Left Click: Fist | Hold: Spin</div>
+        <div id="extra-status"></div>
+    </div>
+
+    <!-- Barra della vita del Boss in alto al centro (nascosta finché non appare un Boss) -->
+    <div id="boss-hud" class="hidden">
+        <div id="boss-name">BOSS</div>
+        <div class="boss-bar-bg">
+            <div id="boss-hp-fill"></div>
+        </div>
+        <div id="boss-hp-text">15000 / 15000</div>
+    </div>
+
+    <!-- Finestra modale di selezione dell'alieno (aperta/chiusa con il tasto Q) -->
+    <div id="omnitrix-menu">
+        <h3>SELECT ALIEN</h3>
+        <p>Click or use Arrow Keys + ENTER (Q / ESC to close)</p>
+        <!-- Contenitore griglia popolato dinamicamente da UIManager.js -->
+        <div class="alien-grid" id="alien-grid"></div>
+    </div>
+
+    <!-- Legenda rapida dei controlli in basso -->
+    <div id="controls">
+        <b>W/S</b>: Forward/Back (Mouse) | <b>A/D</b>: Strafe | <b>SPACE</b>: Jump/Fly | <b>E/LMB</b>: Primary | <b>F/RMB</b>: Secondary | <b>SHIFT</b>: Special | <b>Q</b>: Omnitrix
+    </div>
+
+    <!-- Punto di ingresso JavaScript principale del gioco -->
+    <script type="module" src="src/main.js"></script>
+</body>
+</html>

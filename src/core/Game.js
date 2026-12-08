@@ -1,0 +1,303 @@
+/**
+ * FILE: src/core/Game.js
+ * SCOPO: Orchestratore centrale del gioco. Inizializza e collega tutti i sottosistemi
+ * (Scena, Input, Modelli, VFX, Abilità, Giocatore, Ondate, UI, PauseManager), gestisce le collisioni,
+ * applica i danni mostrando i numeri flottanti e gestisce il game loop principale.
+ */
+import { EventBus } from './EventBus.js';
+import { SceneManager } from './SceneManager.js';
+import { InputManager } from './InputManager.js';
+import { ModelFactory } from '../factories/ModelFactory.js';
+import { VFXFactory } from '../factories/VFXFactory.js';
+import { AbilityRegistry } from '../abilities/AbilityRegistry.js';
+import { Player } from '../entities/Player.js';
+import { Projectile } from '../entities/Projectile.js';
+import { HazardZone } from '../entities/HazardZone.js';
+import { WaveManager } from '../systems/WaveManager.js';
+import { UIManager } from '../ui/UIManager.js';
+import { PauseManager } from './PauseManager.js';
+
+export class Game {
+    /**
+     * Istanzia tutti i sottosistemi del motore di gioco e collega i comandi di input.
+     */
+    constructor() {
+        // Bus eventi centrale per la comunicazione disaccoppiata
+        this.events = new EventBus();
+        // Gestore scena 3D, luci, camera e renderer
+        this.sceneManager = new SceneManager();
+        // Scorciatoia diretta alla scena Three.js
+        this.scene = this.sceneManager.scene;
+
+        // Gestore tastiera e mouse
+        this.input = new InputManager(this.sceneManager.renderer.domElement, this.events);
+        // Factory per caricamento .glb e modelli fallback
+        this.modelFactory = new ModelFactory();
+        // Factory per effetti visivi, barre HP 3D e numeri di danno
+        this.vfx = new VFXFactory(this.scene);
+        // Registro delle abilità speciali degli alieni
+        this.abilities = new AbilityRegistry(this);
+        // Entità controllata dal giocatore
+        this.player = new Player(this);
+
+        // Lista dei nemici e boss attivi nell'arena
+        this.enemies = [];
+        // Lista dei proiettili in volo (sia alleati che nemici)
+        this.projectiles = [];
+        // Lista delle zone ad area attive sul terreno
+        this.hazardZones = [];
+        // Punteggio accumulato nella partita corrente
+        this.score = 0;
+
+        // Gestore dell'interfaccia utente (firma originale del tuo progetto)
+        this.ui = new UIManager(this.events, this.input, {
+            onSelectAlien: (alien) => this.player.transform(alien)
+        });
+
+        // Gestore delle ondate di nemici e spawn dei Boss
+        this.waveManager = new WaveManager(this);
+        this._bindGameplayInputs();
+
+        // Gestore pausa manuale (ESC) e freeze per trasformazione/detrasformazione
+        this.pauseManager = new PauseManager(this.events);
+    }
+
+    /**
+     * Verifica se il giocatore può eseguire azioni in questo frame.
+     * @returns {boolean}
+     */
+    _canAct() {
+        return !this.input.menuOpen &&
+            !this.pauseManager.isFrozen &&
+            !this.player.isTransitioning;
+    }
+
+    /**
+     * Collega gli eventi emessi da InputManager alle azioni del giocatore.
+     */
+    _bindGameplayInputs() {
+        this.events.on('input:omnitrix', () => {
+            if (this.pauseManager.isFrozen || this.player.isTransitioning) return;
+            if (this.player.activeAlien) {
+                this.player.revertToBen(true, true);
+            } else if (this.player.cooldown <= 0) {
+                this.ui.toggleMenu(true);
+            }
+        });
+
+        this.events.on('input:primaryTap', () => {
+            if (this._canAct()) this.player.triggerPrimarySemicircle();
+        });
+        this.events.on('input:secondaryPress', () => {
+            if (this._canAct()) this.player.triggerSecondary();
+        });
+        this.events.on('input:jumpPress', () => {
+            if (this._canAct()) this.player.handleJumpPress();
+        });
+        this.events.on('input:shiftPress', () => {
+            if (this._canAct()) this.player.handleShiftPress();
+        });
+        this.events.on('input:shiftRelease', () => {
+            if (!this.pauseManager.isFrozen) this.player.handleShiftRelease();
+        });
+
+        this.events.on('input:blur', () => {
+            if (this.player.isIntangible) this.player.releaseGhostfreakPhase();
+            if (this.player.isRolling) this.player.handleShiftRelease();
+        });
+    }
+
+    /**
+     * Incrementa il punteggio del giocatore e notifica l'HUD.
+     * @param {number} points - Punti da aggiungere.
+     */
+    addScore(points) {
+        this.score += points;
+        this.events.emit('score:changed', this.score);
+    }
+
+    /**
+     * Crea e registra un nuovo proiettile nella partita.
+     * @param {Object} config - Parametri del proiettile.
+     */
+    spawnProjectile(config) {
+        this.projectiles.push(new Projectile(this.scene, config));
+    }
+
+    /**
+     * Crea e registra una nuova zona ad area persistente sul terreno.
+     * @param {Object} config - Parametri della zona.
+     */
+    spawnHazardZone(config) {
+        this.hazardZones.push(new HazardZone(this.scene, this.vfx, config));
+    }
+
+    /**
+     * Applica danno e spinta a un nemico, mostra il numero di danno sul punto d'impatto
+     * e rimuove il nemico se i suoi HP scendono a 0.
+     * @param {number} index - Indice del nemico nell'array this.enemies.
+     * @param {number} dmg - Quantità di danno.
+     * @param {number} knockback - Intensità del rinculo.
+     * @param {THREE.Vector3|null} customSourcePos - Origine personalizzata della spinta.
+     */
+    damageEnemy(index, dmg, knockback, customSourcePos = null) {
+        const enemy = this.enemies[index];
+        if (!enemy) return;
+
+        if (dmg > 0) {
+            const colorCss = dmg >= 2000 ? '#ff6b6b' : (dmg >= 1000 ? '#f1c40f' : '#ffffff');
+            this.vfx.spawnDamageNumber(enemy.mesh.position, dmg, colorCss);
+        }
+
+        const sourcePos = customSourcePos || this.player.activeMesh.position;
+        const dead = enemy.takeDamage(dmg, sourcePos, knockback);
+
+        if (dead) {
+            this.addScore(enemy.scoreValue);
+            enemy.destroy();
+            this.enemies.splice(index, 1);
+        }
+    }
+
+    /**
+     * Applica un colpo al giocatore: se è un alieno e muore si detrasforma; se Ben muore riavvia la partita.
+     * @param {number} amount - Quantità di danno subito dal giocatore.
+     */
+    handlePlayerHit(amount = 250) {
+        const benDefeated = this.player.takeDamage(amount);
+        if (!benDefeated) return;
+
+        alert(`Defeated! Final Score: ${this.score} | Wave Reached: ${this.waveManager.wave}`);
+        this.input.resetAll();
+
+        this.enemies.forEach(e => e.destroy());
+        this.enemies = [];
+        this.projectiles.forEach(p => p.destroy());
+        this.projectiles = [];
+        this.hazardZones.forEach(h => h.destroy());
+        this.hazardZones = [];
+
+        this.score = 0;
+        this.events.emit('score:changed', 0);
+
+        this.player.position.set(0, 0, 0);
+        this.player.revertToBen(false, false);
+        this.player.cooldown = 0;
+        this.waveManager.reset();
+    }
+
+    /**
+     * Avvia il ciclo di aggiornamento e rendering a 60 FPS tramite requestAnimationFrame.
+     */
+    start() {
+        const loop = () => {
+            requestAnimationFrame(loop);
+            this._update();
+            this.sceneManager.render();
+        };
+        loop();
+    }
+
+    /**
+     * Esegue un singolo passo logico di simulazione: giocatore, VFX, zone, proiettili, nemici e collisioni.
+     */
+    _update() {
+        // Se il menu di scelta alieni è aperto, non aggiornare la simulazione
+        if (this.input.menuOpen) return;
+
+        // Se è in corso una trasformazione/detrasformazione, anima la bolla nera con contorno verde/rosso
+        if (this.player.isTransitioning && typeof this.player._transitionTick === 'function') {
+            this.player._transitionTick();
+        }
+
+        // Se il gioco è in pausa (ESC) o congelato (trasformazione/detrasformazione), ferma tutta la simulazione
+        if (this.pauseManager.update()) return;
+
+        // 1. Aggiorna giocatore, effetti visivi e posizione camera
+        this.player.update(this.input);
+        const activeM = this.player.activeMesh;
+        this.vfx.update(activeM.position, activeM.rotation.y);
+        const activeAlienId = this.player.activeAlien ? this.player.activeAlien.id : null;
+        this.sceneManager.updateCamera(activeM.position, activeAlienId);
+
+        // 2. Aggiorna zone di pericolo sul terreno
+        for (let i = this.hazardZones.length - 1; i >= 0; i--) {
+            const hz = this.hazardZones[i];
+            hz.update(this);
+            if (hz.isExpired()) {
+                hz.destroy();
+                this.hazardZones.splice(i, 1);
+            }
+        }
+
+        // 3. Aggiorna proiettili e verifica impatti con nemici o giocatore
+        for (let i = this.projectiles.length - 1; i >= 0; i--) {
+            const p = this.projectiles[i];
+            p.update();
+
+            let hit = false;
+            if (p.fromEnemy) {
+                if (!this.player.isIntangible && !this.player.isRolling) {
+                    if (p.mesh.position.distanceTo(activeM.position) < p.hitRadius) {
+                        this.handlePlayerHit(p.dmg);
+                        hit = true;
+                    }
+                }
+            } else {
+                for (let j = this.enemies.length - 1; j >= 0; j--) {
+                    const targetPos = this.enemies[j].mesh.position.clone();
+                    targetPos.y += 0.9;
+                    if (p.mesh.position.distanceTo(targetPos) < p.hitRadius) {
+                        this.damageEnemy(j, p.dmg, p.isBoulder ? 2.6 : 1.2, p.mesh.position);
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hit || p.isExpired()) {
+                p.destroy();
+                this.projectiles.splice(i, 1);
+            }
+        }
+
+        // 4. Aggiorna ondate, intelligenza artificiale dei nemici e collisioni corpo a corpo
+        this.waveManager.update();
+        const isXLR8 = this.player.activeAlien && this.player.activeAlien.id === 'xlr8';
+        const enemySpeedMultiplier = isXLR8 ? 0.22 : 1.0;
+
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+            const enemy = this.enemies[i];
+            const dist = enemy.update(this, enemySpeedMultiplier);
+
+            const upg = this.abilities.get('upgrade');
+            const possessed = upg ? upg.possessed : null;
+            const hitDist = enemy.isBoss
+                ? (enemy.config.scale[0] * 0.55 + 0.8)
+                : (possessed ? (possessed.size * 0.6 + 0.6) : 1.15);
+
+            if (dist < hitDist) {
+                if (this.player.isRolling) {
+                    if (this.player.rollHitCooldown <= 0) {
+                        const rollDmg = (this.player.activeAlien && this.player.activeAlien.shiftDmg) ? this.player.activeAlien.shiftDmg : 1000;
+                        this.damageEnemy(i, rollDmg, 2.5);
+                        this.player.rollHitCooldown = 10;
+                    }
+                    continue;
+                }
+
+                if (this.player.isIntangible) continue;
+
+                if (possessed) {
+                    upg.exitPossession(this.player);
+                    this.damageEnemy(i, 0, 2.5);
+                    continue;
+                }
+
+                if (this.player.position.y < 1.1) {
+                    this.handlePlayerHit(enemy.dmg);
+                }
+            }
+        }
+    }
+}
