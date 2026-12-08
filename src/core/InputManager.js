@@ -56,6 +56,8 @@ export class InputManager {
                 e.preventDefault();
             }
 
+            if (!this.gameplayActive) return;
+
             if (this.menuOpen) {
                 this.events.emit('input:menuKey', e.code);
                 return;
@@ -76,6 +78,13 @@ export class InputManager {
             }
             if (e.code === 'Space' && !wasPressed) {
                 this.events.emit('input:jumpPress');
+            }
+
+            // Selezione rapida dei 10 alieni preferiti (tasti 1-9 -> slot 0-8, tasto 0 -> slot 9)
+            if (e.code.startsWith('Digit') && !wasPressed) {
+                const digit = parseInt(e.code.replace('Digit', ''), 10);
+                const slotIndex = digit === 0 ? 9 : digit - 1;
+                this.events.emit('input:quickSlot', slotIndex);
             }
         });
 

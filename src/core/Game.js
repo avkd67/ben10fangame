@@ -51,7 +51,8 @@ export class Game {
 
         // Gestore dell'interfaccia utente (firma originale del tuo progetto)
         this.ui = new UIManager(this.events, this.input, {
-            onSelectAlien: (alien) => this.player.transform(alien)
+            onSelectAlien: (alien) => this.player.transform(alien),
+            onStartMode: (mode) => this.startMode(mode)
         });
 
         // Gestore delle ondate di nemici e spawn dei Boss
@@ -60,6 +61,13 @@ export class Game {
 
         // Gestore pausa manuale (ESC) e freeze per trasformazione/detrasformazione
         this.pauseManager = new PauseManager(this.events);
+
+        this.gameState = 'MENU'; // 'MENU' | 'PLAYING'
+        this.currentMode = null; // 'infinite' | 'story' | ...
+        this.score = 0;
+
+        // Nascondi il player finché non inizia una partita
+        this.player.root.visible = false;
     }
 
     /**
@@ -67,9 +75,41 @@ export class Game {
      * @returns {boolean}
      */
     _canAct() {
+        if (this.gameState !== 'PLAYING') return;
         return !this.input.menuOpen &&
             !this.pauseManager.isFrozen &&
             !this.player.isTransitioning;
+    }
+
+    /**
+     * Avvia una modalità dal Menù Principale ('infinite', 'story', ecc.).
+     */
+    startMode(mode = 'infinite') {
+        this.currentMode = mode;
+        this.gameState = 'PLAYING';
+        this.input.gameplayActive = true;
+        this.score = 0;
+        this.events.emit('score:changed', 0);
+
+        this.player.root.visible = true;
+        this.player.reset();
+
+        if (mode === 'infinite') {
+            this.waveManager.reset();
+        } else if (mode === 'story') {
+            // Qui in futuro inizializzerai StoryManager / capitolo 1
+        }
+    }
+
+    /**
+     * Riporta il gioco al Menù Principale pulendo entità attive.
+     */
+    returnToMenu() {
+        this.gameState = 'MENU';
+        this.currentMode = null;
+        this.input.gameplayActive = false;
+        this.player.root.visible = false;
+        this.clearEntities(); // Rimuove nemici, proiettili e hazard zones rimasti
     }
 
     /**
@@ -104,6 +144,17 @@ export class Game {
         this.events.on('input:blur', () => {
             if (this.player.isIntangible) this.player.releaseGhostfreakPhase();
             if (this.player.isRolling) this.player.handleShiftRelease();
+        });
+
+        // Trasformazione rapida con tasti 1-9, 0 (consentita SOLO in forma umana e a cooldown 0)
+        this.events.on('input:quickSlot', (slotIndex) => {
+            if (!this._canAct()) return;
+            if (this.player.activeAlien || this.player.cooldown > 0) return;
+
+            const favAlien = this.ui.getFavoriteAlien(slotIndex);
+            if (favAlien) {
+                this.player.transform(favAlien);
+            }
         });
     }
 
@@ -177,12 +228,15 @@ export class Game {
         this.hazardZones.forEach(h => h.destroy());
         this.hazardZones = [];
 
+        if (!this.isPlaying) return;
+        if (this.input.menuOpen) return;
         this.score = 0;
+        this.isPlaying = false;
+        this.gameMode = 'infinite';
+
         this.events.emit('score:changed', 0);
 
-        this.player.position.set(0, 0, 0);
-        this.player.revertToBen(false, false);
-        this.player.cooldown = 0;
+        this.player.reset();
         this.waveManager.reset();
     }
 
@@ -202,6 +256,18 @@ export class Game {
      * Esegue un singolo passo logico di simulazione: giocatore, VFX, zone, proiettili, nemici e collisioni.
      */
     _update() {
+        // 0. Se siamo nel Menù Principale, anima solo la telecamera scenografica sull'arena
+        if (this.gameState === 'MENU') {
+            const t = performance.now() * 0.00025;
+            this.sceneManager.camera.position.set(
+                Math.sin(t) * 26,
+                16,
+                Math.cos(t) * 26
+            );
+            this.sceneManager.camera.lookAt(0, 1, 0);
+            return;
+        }
+
         // Se il menu di scelta alieni è aperto, non aggiornare la simulazione
         if (this.input.menuOpen) return;
 
@@ -261,8 +327,14 @@ export class Game {
             }
         }
 
-        // 4. Aggiorna ondate, intelligenza artificiale dei nemici e collisioni corpo a corpo
-        this.waveManager.update();
+        // 4. Aggiorna progressione della modalità attiva (Infinite Wave / futura Story Mode)
+        if (this.currentMode === 'infinite') {
+            this.waveManager.update();
+        } else if (this.currentMode === 'story' && this.storyManager) {
+            this.storyManager.update();
+        }
+
+        // 5. Aggiorna intelligenza artificiale dei nemici e collisioni corpo a corpo
         const isXLR8 = this.player.activeAlien && this.player.activeAlien.id === 'xlr8';
         const enemySpeedMultiplier = isXLR8 ? 0.22 : 1.0;
 

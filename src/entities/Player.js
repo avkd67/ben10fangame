@@ -125,6 +125,20 @@ export class Player {
     }
 
     /**
+     * Rimuove la sfera gialla di Cannonbolt e ripristina la visibilità del modello.
+     */
+    _cleanupRollState() {
+        this.isRolling = false;
+        if (this.rollMesh) {
+            this.root.remove(this.rollMesh);
+            this.rollMesh.rotation.x = 0;
+        }
+        if (this.currentModelGroup) {
+            this.currentModelGroup.visible = true;
+        }
+    }
+
+    /**
      * Infligge danno al giocatore mostrando il numero fluttuante.
      * @param {number} amount - Quantità di danno subito.
      * @returns {boolean} True solo se Ben è stato sconfitto (Game Over).
@@ -199,12 +213,12 @@ export class Player {
             this.activeHandler.onRevert(this);
         }
 
+        this._cleanupRollState();
         this.activeAlien = alien;
         this.activeHandler = this.game.abilities.get(alien.id);
         this.alienTimer = MAX_ALIEN_DURATION;
         this._blinkPhase = 0;
         this.speed = alien.speed;
-        this.isRolling = false;
         this.isIntangible = false;
         this.swingPhase = 'none';
 
@@ -285,12 +299,12 @@ export class Player {
             this.activeHandler.onRevert(this);
         }
 
+        this._cleanupRollState();
         this.activeAlien = null;
         this.activeHandler = null;
         this.alienTimer = 0;
         this._blinkPhase = 0;
         this.speed = BEN_CONFIG.speed;
-        this.isRolling = false;
         this.swingPhase = 'none';
         if (this.game.vfx.vineLine) {
             this.game.vfx.vineLine.visible = false;
@@ -304,6 +318,43 @@ export class Player {
         this._setVisualModel(BEN_CONFIG);
         this._syncHealthUI();
 
+        this.game.events.emit('player:reverted', { desc: BEN_CONFIG.desc });
+        this.game.events.emit('player:extraStatus', '');
+    }
+
+    /**
+     * Ripristina completamente Ben al respawn (posizione, HP massimi, stato e modello).
+     */
+    reset() {
+        if (this.activeHandler && this.activeHandler.onRevert) {
+            this.activeHandler.onRevert(this);
+        }
+        this._cleanupRollState();
+        this.activeAlien = null;
+        this.activeHandler = null;
+        this.alienTimer = 0;
+        this.cooldown = 0;
+        this.invulnFrames = 0;
+        this.isTransitioning = false;
+        this._transitionTick = null;
+        this._blinkPhase = 0;
+        this.speed = BEN_CONFIG.speed;
+        this.velocityY = 0;
+        this.isGrounded = true;
+        this.swingPhase = 'none';
+        if (this.game.vfx.vineLine) {
+            this.game.vfx.vineLine.visible = false;
+        }
+        this.isIntangible = false;
+        this.root.visible = true;
+        this.position.set(0, 0, 0);
+
+        this.maxHp = BEN_CONFIG.maxHp;
+        this.hp = BEN_CONFIG.maxHp;
+
+        this._setVisualModel(BEN_CONFIG);
+        this._syncHealthUI();
+        this.game.events.emit('omnitrix:warningBlink', { intensity: 0 });
         this.game.events.emit('player:reverted', { desc: BEN_CONFIG.desc });
         this.game.events.emit('player:extraStatus', '');
     }
@@ -530,12 +581,7 @@ export class Player {
         const id = this.activeAlien.id;
 
         if (id === 'cannonbolt' && this.isRolling) {
-            this.isRolling = false;
-            if (this.rollMesh) {
-                this.root.remove(this.rollMesh);
-                this.rollMesh.rotation.x = 0;
-            }
-            this.currentModelGroup.visible = true;
+            this._cleanupRollState();
         }
 
         if (id === 'ghostfreak' && this.isIntangible) {

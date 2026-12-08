@@ -1,34 +1,59 @@
 /**
  * FILE: src/ui/UIManager.js
- * SCOPO: Gestisce tutta l'interfaccia utente 2D (HUD, barra HP, timer Omnitrix,
- * lampeggiamento bordo schermo negli ultimi secondi, griglia selezione alieni,
- * menu di pausa ESC e schermata Game Over).
+ * SCOPO: Gestisce tutta l'interfaccia utente 2D (Menù Principale, schermata Options per i
+ * 10 alieni preferiti, HUD, barra HP, barra Boss, timer Omnitrix, lampeggiamento bordo
+ * schermo negli ultimi secondi, griglia selezione alieni, menu di pausa ESC).
  */
 import { ALIENS } from '../data/aliens.js';
+
+const FAVORITES_STORAGE_KEY = 'ben10_favorite_aliens_v1';
 
 export class UIManager {
     /**
      * Collega i riferimenti DOM dell'HUD e registra i listener sugli eventi del gioco.
      * @param {EventBus} events - Bus eventi centrale.
      * @param {InputManager} input - Gestore input per sincronizzare menuOpen.
-     * @param {Object} callbacks - Oggetto con callback { onSelectAlien }.
+     * @param {Object} callbacks - Oggetto con callback { onSelectAlien, onStartMode }.
      */
     constructor(events, input, callbacks = {}) {
         this.events = events;
         this.input = input;
         this.onSelectAlien = callbacks.onSelectAlien;
+        this.onStartMode = callbacks.onStartMode;
 
-        // Riferimenti agli elementi HUD esistenti nel DOM
+        // Carica i 10 preferiti salvati (array di ID alieni, max 10)
+        this.favoriteIds = this._loadFavorites();
+
+        // Riferimenti Menù Principale & Options
+        this.mainMenuEl = document.getElementById('main-menu');
+        this.mainMenuHomeEl = document.getElementById('main-menu-home');
+        this.mainMenuOptionsEl = document.getElementById('main-menu-options');
+        this.modeButtonsEl = document.getElementById('mode-buttons');
+        this.openOptionsBtn = document.getElementById('btn-open-options');
+        this.closeOptionsBtn = document.getElementById('btn-close-options');
+        this.clearFavoritesBtn = document.getElementById('btn-clear-favorites');
+        this.favoritesSlotsBarEl = document.getElementById('favorites-slots-bar');
+        this.optionsGridEl = document.getElementById('options-alien-grid');
+
+        // Riferimenti agli elementi HUD esistenti nel DOM (con fallback per compatibilità)
+        this.hudEl = document.getElementById('hud');
+        this.controlsEl = document.getElementById('controls');
         this.formNameEl = document.getElementById('form-name');
-        this.formDescEl = document.getElementById('form-desc');
+        this.formDescEl = document.getElementById('ability-hint') || document.getElementById('form-desc');
         this.extraStatusEl = document.getElementById('extra-status');
-        this.hpBarFillEl = document.getElementById('hp-bar-fill');
-        this.hpTextEl = document.getElementById('hp-text');
-        this.waveEl = document.getElementById('wave-count') || document.getElementById('wave-num');
-        this.scoreEl = document.getElementById('score-count') || document.getElementById('score-num');
+        this.hpBarFillEl = document.getElementById('player-hp-fill') || document.getElementById('hp-bar-fill');
+        this.hpTextEl = document.getElementById('player-hp-text') || document.getElementById('hp-text');
+        this.waveEl = document.getElementById('wave-info') || document.getElementById('wave-count') || document.getElementById('wave-num');
+        this.scoreEl = document.getElementById('score') || document.getElementById('score-count') || document.getElementById('score-num');
+
+        // Riferimenti HUD Boss
+        this.bossHudEl = document.getElementById('boss-hud');
+        this.bossNameEl = document.getElementById('boss-name');
+        this.bossHpFillEl = document.getElementById('boss-hp-fill');
+        this.bossHpTextEl = document.getElementById('boss-hp-text');
 
         // Elemento timer Omnitrix
-        this.omnitrixEl = document.getElementById('omnitrix-status') || this._createOmnitrixTimerElement();
+        this.omnitrixEl = document.getElementById('omnitrix') || document.getElementById('omnitrix-status') || this._createOmnitrixTimerElement();
 
         // Griglia / menu selezione alieni (supporta entrambi i possibili ID dell'HTML)
         this.menuEl = document.getElementById('omnitrix-menu') || document.getElementById('alien-menu');
@@ -41,8 +66,144 @@ export class UIManager {
         // Overlay pausa manuale (ESC)
         this.pauseOverlay = this._createPauseOverlay();
 
+        this._initMainMenu();
         this._buildAlienGrid();
         this._bindEvents();
+    }
+
+    /**
+     * Carica da localStorage gli ID dei 10 alieni preferiti.
+     * @returns {string[]} Lista degli ID salvati (massimo 10).
+     */
+    _loadFavorites() {
+        try {
+            const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            if (Array.isArray(parsed)) {
+                return parsed.filter(id => ALIENS.some(a => a.id === id)).slice(0, 10);
+            }
+        } catch (_) { /* ignora errori storage */ }
+        return [];
+    }
+
+    /**
+     * Salva su localStorage i preferiti correnti.
+     */
+    _saveFavorites() {
+        try {
+            localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(this.favoriteIds));
+        } catch (_) { /* ignora errori storage */ }
+    }
+
+    /**
+     * Restituisce l'oggetto configurazione dell'alieno assegnato allo slot 0..9 (tasti 1..0).
+     * @param {number} slotIndex - Indice slot da 0 a 9.
+     * @returns {Object|null} Configurazione alieno o null se vuoto.
+     */
+    getFavoriteAlien(slotIndex) {
+        const id = this.favoriteIds[slotIndex];
+        if (!id) return null;
+        return ALIENS.find(a => a.id === id) || null;
+    }
+
+    /**
+     * Collega i pulsanti del Menù Principale e della schermata Options.
+     */
+    _initMainMenu() {
+        if (this.modeButtonsEl) {
+            this.modeButtonsEl.querySelectorAll('[data-mode]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.getAttribute('data-mode') || 'infinite';
+                    if (this.mainMenuEl) this.mainMenuEl.classList.add('hidden');
+                    if (this.hudEl) this.hudEl.classList.remove('hidden');
+                    if (this.controlsEl) this.controlsEl.classList.remove('hidden');
+                    if (typeof this.onStartMode === 'function') {
+                        this.onStartMode(mode);
+                    }
+                });
+            });
+        }
+
+        if (this.openOptionsBtn) {
+            this.openOptionsBtn.addEventListener('click', () => {
+                this.mainMenuHomeEl.classList.add('hidden');
+                this.mainMenuOptionsEl.classList.remove('hidden');
+                this._renderOptionsPanel();
+            });
+        }
+
+        if (this.closeOptionsBtn) {
+            this.closeOptionsBtn.addEventListener('click', () => {
+                this._saveFavorites();
+                this.mainMenuOptionsEl.classList.add('hidden');
+                this.mainMenuHomeEl.classList.remove('hidden');
+            });
+        }
+
+        if (this.clearFavoritesBtn) {
+            this.clearFavoritesBtn.addEventListener('click', () => {
+                this.favoriteIds = [];
+                this._saveFavorites();
+                this._renderOptionsPanel();
+            });
+        }
+    }
+
+    /**
+     * Disegna la barra dei 10 slot (1-9, 0) e la griglia cliccabile per scegliere i preferiti.
+     */
+    _renderOptionsPanel() {
+        if (this.favoritesSlotsBarEl) {
+            this.favoritesSlotsBarEl.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const keyLabel = i === 9 ? '0' : `${i + 1}`;
+                const alien = this.getFavoriteAlien(i);
+                const pill = document.createElement('div');
+                pill.className = 'fav-slot-pill' + (alien ? ' filled' : '');
+                if (alien) {
+                    const hexColor = '#' + alien.color.toString(16).padStart(6, '0');
+                    pill.style.borderColor = hexColor;
+                    pill.innerText = `[${keyLabel}] ${alien.name}`;
+                } else {
+                    pill.innerText = `[${keyLabel}] Empty`;
+                }
+                this.favoritesSlotsBarEl.appendChild(pill);
+            }
+        }
+
+        if (!this.optionsGridEl) return;
+        this.optionsGridEl.innerHTML = '';
+
+        ALIENS.forEach((alien, idx) => {
+            const favIndex = this.favoriteIds.indexOf(alien.id);
+            const isFav = favIndex !== -1;
+            const keyNum = favIndex === 9 ? 0 : favIndex + 1;
+
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'alien-card' + (isFav ? ' is-favorite' : '');
+            const hexColor = '#' + alien.color.toString(16).padStart(6, '0');
+            card.style.borderColor = hexColor;
+
+            card.innerHTML = `
+                ${isFav ? `<span class="fav-badge">KEY ${keyNum}</span>` : ''}
+                <div class="alien-dot" style="background: ${hexColor}; box-shadow: 0 0 10px ${hexColor};"></div>
+                <strong style="color: ${hexColor}">${idx + 1}. ${alien.name}</strong>
+                <p style="color: #dcdde1;">${alien.desc}</p>
+            `;
+
+            card.addEventListener('click', () => {
+                if (isFav) {
+                    this.favoriteIds.splice(favIndex, 1);
+                } else if (this.favoriteIds.length < 10) {
+                    this.favoriteIds.push(alien.id);
+                }
+                this._saveFavorites();
+                this._renderOptionsPanel();
+            });
+
+            this.optionsGridEl.appendChild(card);
+        });
     }
 
     /**
@@ -55,7 +216,7 @@ export class UIManager {
             font-weight: 700; font-size: 0.95rem; margin-top: 6px;
             color: #2ecc71; text-shadow: 0 1px 3px rgba(0,0,0,0.85);
         `;
-        el.innerText = 'OMNITRIX READY (Press Q)';
+        el.innerText = 'OMNITRIX READY (Press Q or 1-0)';
         const hudTop = document.getElementById('hud-top') || document.getElementById('hud') || document.body;
         hudTop.appendChild(el);
         return el;
@@ -97,7 +258,7 @@ export class UIManager {
     }
 
     /**
-     * Popola la griglia di selezione degli alieni nell'Omnitrix.
+     * Popola la griglia di selezione degli alieni nell'Omnitrix numerandoli da 1 a 19.
      */
     _buildAlienGrid() {
         if (!this.gridEl) return;
@@ -105,12 +266,14 @@ export class UIManager {
 
         ALIENS.forEach((alien, idx) => {
             const card = document.createElement('button');
+            card.type = 'button';
             card.className = 'alien-card';
             const hexColor = '#' + alien.color.toString(16).padStart(6, '0');
             card.style.borderColor = hexColor;
             card.innerHTML = `
-                <strong style="color: ${hexColor}">${idx + 1 === 10 ? 0 : idx + 1}. ${alien.name}</strong>
-                <span>${alien.desc}</span>
+                <div class="alien-dot" style="background: ${hexColor}; box-shadow: 0 0 10px ${hexColor};"></div>
+                <strong style="color: ${hexColor}">${idx + 1}. ${alien.name}</strong>
+                <p style="color: #dcdde1;">${alien.desc}</p>
             `;
             card.addEventListener('click', () => {
                 this.toggleMenu(false);
@@ -132,7 +295,7 @@ export class UIManager {
      */
     toggleMenu(show) {
         if (!this.menuEl) return;
-        this.menuEl.style.display = show ? 'flex' : 'none';
+        this.menuEl.style.display = show ? 'block' : 'none';
         if (this.input) {
             this.input.menuOpen = show;
             if (show) this.input.resetAll();
@@ -141,25 +304,14 @@ export class UIManager {
     }
 
     /**
-     * Registra i listener sull'EventBus per sincronizzare HUD, timer, lampeggiamenti e pausa.
+     * Registra i listener sull'EventBus per sincronizzare HUD, timer, lampeggiamenti, boss e pausa.
      */
     _bindEvents() {
-        // Permette di chiudere il menu Omnitrix con Q/ESC o selezionare con i tasti 1-9, 0
+        // Permette di chiudere il menu Omnitrix con Q/ESC (nessuna scorciatoia numerica dentro Q)
         this.events.on('input:menuKey', (code) => {
             if (!this.input || !this.input.menuOpen) return;
             if (code === 'KeyQ' || code === 'Escape') {
                 this.toggleMenu(false);
-                return;
-            }
-            if (code.startsWith('Digit')) {
-                const digit = parseInt(code.replace('Digit', ''), 10);
-                const index = digit === 0 ? 9 : digit - 1;
-                if (ALIENS[index]) {
-                    this.toggleMenu(false);
-                    if (typeof this.onSelectAlien === 'function') {
-                        this.onSelectAlien(ALIENS[index]);
-                    }
-                }
             }
         });
 
@@ -215,7 +367,7 @@ export class UIManager {
                 this.omnitrixEl.innerText = `Omnitrix Recharging: ${seconds}s`;
             } else {
                 this.omnitrixEl.style.color = '#2ecc71';
-                this.omnitrixEl.innerText = 'OMNITRIX READY (Press Q)';
+                this.omnitrixEl.innerText = 'OMNITRIX READY (Press Q or 1-0)';
             }
         });
 
@@ -233,12 +385,32 @@ export class UIManager {
             }
         });
 
+        // HUD Barra della vita del Boss
+        this.events.on('boss:spawned', ({ name, hp, maxHp }) => {
+            if (!this.bossHudEl) return;
+            this.bossHudEl.classList.remove('hidden');
+            if (this.bossNameEl) this.bossNameEl.innerText = name.toUpperCase();
+            if (this.bossHpFillEl) this.bossHpFillEl.style.width = '100%';
+            if (this.bossHpTextEl) this.bossHpTextEl.innerText = `${Math.ceil(hp)} / ${maxHp}`;
+        });
+
+        this.events.on('boss:hpChanged', ({ hp, maxHp }) => {
+            if (!this.bossHudEl) return;
+            const pct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+            if (this.bossHpFillEl) this.bossHpFillEl.style.width = `${pct}%`;
+            if (this.bossHpTextEl) this.bossHpTextEl.innerText = `${Math.ceil(hp)} / ${maxHp}`;
+        });
+
+        this.events.on('boss:defeated', () => {
+            if (this.bossHudEl) this.bossHudEl.classList.add('hidden');
+        });
+
         // Supporta sia gli eventi originali (score:changed / wave:changed) sia quelli nuovi
         const updateWave = (wave) => {
-            if (this.waveEl) this.waveEl.innerText = wave;
+            if (this.waveEl) this.waveEl.innerText = `Wave: ${wave}`;
         };
         const updateScore = (score) => {
-            if (this.scoreEl) this.scoreEl.innerText = score;
+            if (this.scoreEl) this.scoreEl.innerText = `Score: ${score}`;
         };
 
         this.events.on('wave:changed', updateWave);

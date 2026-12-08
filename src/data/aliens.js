@@ -27,13 +27,6 @@ export const BEN_CONFIG = {
 // Array ordinato dei 19 alieni selezionabili nell'Omnitrix (5000 HP ciascuno di default)
 export const ALIENS = [
     {
-        id: 'four_arms', name: 'Four Arms', modelPath: 'assets/models/aliens/four_arms.glb',
-        color: 0xe74c3c, scale: [1.6, 2.5, 1.6], maxHp: 5000, speed: 0.13,
-        primaryDmg: 500, primaryRange: 3.4, spinDmg: 500, spinRange: 4.6, secondaryDmg: 1000, shiftDmg: 1000,
-        spinAnim: true, secondaryType: 'boulder',
-        desc: 'E: Fist (500) | Hold E: Spin (500) | F: Giant Boulder (1000)'
-    },
-    {
         id: 'heatblast', name: 'Heatblast', modelPath: 'assets/models/aliens/heatblast.glb',
         color: 0xe67e22, scale: [1.1, 1.9, 1.1], maxHp: 5000, speed: 0.16,
         primaryDmg: 500, primaryRange: 3.0, spinDmg: 500, spinRange: 4.2, secondaryDmg: 1000, shiftDmg: 1000,
@@ -41,11 +34,11 @@ export const ALIENS = [
         desc: 'E: Fire Fist (500) | Hold E: Spin (500) | Hold F: Flame Cone (1000) | SPACE: Fly'
     },
     {
-        id: 'xlr8', name: 'XLR8', modelPath: 'assets/models/aliens/xlr8.glb',
-        color: 0x3498db, scale: [0.95, 1.85, 1.2], maxHp: 5000, speed: 0.30,
-        primaryDmg: 500, primaryRange: 2.8, spinDmg: 500, spinRange: 3.8, secondaryDmg: 1000, shiftDmg: 1000,
-        spinAnim: true, primaryColor: 0x3498db, secondaryType: 'xlr8_flurry',
-        desc: 'E: Tail Slash (500) | Hold E: Spin (500) | F: Speed Flurry (1000) | Passive: Slows Foes'
+        id: 'wildmutt', name: 'Wildmutt', modelPath: 'assets/models/aliens/wildmutt.glb',
+        color: 0xd35400, scale: [1.3, 1.4, 1.4], maxHp: 5000, speed: 0.23,
+        primaryDmg: 500, primaryRange: 2.9, spinDmg: 500, spinRange: 3.9, secondaryDmg: 1000, shiftDmg: 1000,
+        spinAnim: true, secondaryType: 'cone', coneColor: 0xe67e22,
+        desc: 'E: Claw (500) | Hold E: Spin (500) | F: Sonic Roar Cone (1000)'
     },
     {
         id: 'diamondhead', name: 'Diamondhead', modelPath: 'assets/models/aliens/diamondhead.glb',
@@ -55,11 +48,46 @@ export const ALIENS = [
         desc: 'E: Crystal Slash (500) | Hold E: Crystal Ring (500) | F: 4s Crystal Zone (1000)'
     },
     {
+        id: 'xlr8', name: 'XLR8', modelPath: 'assets/models/aliens/xlr8.glb',
+        color: 0x3498db, scale: [0.95, 1.85, 1.2], maxHp: 5000, speed: 0.30,
+        primaryDmg: 500, primaryRange: 2.8, spinDmg: 500, spinRange: 3.8, secondaryDmg: 1000, shiftDmg: 1000,
+        spinAnim: true, primaryColor: 0x3498db, secondaryType: 'xlr8_flurry',
+        desc: 'E: Tail Slash (500) | Hold E: Spin (500) | F: Speed Flurry (1000) | Passive: Slows Foes'
+    },
+    {
+        id: 'grey_matter', name: 'Grey Matter', modelPath: 'assets/models/aliens/grey_matter.glb',
+        color: 0x95a5a6, scale: [0.45, 0.75, 0.45], maxHp: 5000, speed: 0.22,
+        primaryDmg: 500, primaryRange: 2.2, spinDmg: 500, spinRange: 3.0, secondaryDmg: 1000, shiftDmg: 1000,
+        spinAnim: false, secondaryType: 'projectile', projColor: 0x2ecc71,
+        desc: 'E: Strike (500) | Hold E: Pulse (500) | F: Galvan Pulse Shot (1000)'
+    },
+    {
+        id: 'four_arms', name: 'Four Arms', modelPath: 'assets/models/aliens/four_arms.glb',
+        color: 0xe74c3c, scale: [1.6, 2.5, 1.6], maxHp: 5000, speed: 0.13,
+        primaryDmg: 500, primaryRange: 3.4, spinDmg: 500, spinRange: 4.6, secondaryDmg: 1000, shiftDmg: 1000,
+        spinAnim: true, secondaryType: 'boulder',
+        desc: 'E: Fist (500) | Hold E: Spin (500) | F: Giant Boulder (1000)'
+    },
+    {
         id: 'stinkfly', name: 'Stinkfly', modelPath: 'assets/models/aliens/stinkfly.glb',
         color: 0x8bc34a, scale: [1.2, 1.6, 1.4], maxHp: 5000, speed: 0.18,
         primaryDmg: 500, primaryRange: 2.8, spinDmg: 500, spinRange: 3.8, secondaryDmg: 1000, shiftDmg: 1000,
         spinAnim: true, primaryColor: 0xcddc39, secondaryType: 'boulder', canFly: true,
         desc: 'E: Fist (500) | Hold E: Spin (500) | F: Throw Boulder (1000) | SPACE: Fly'
+    },
+    {
+        id: 'ripjaws', name: 'Ripjaws', modelPath: 'assets/models/aliens/ripjaws.glb',
+        color: 0x2980b9, scale: [1.05, 2.0, 1.1], maxHp: 5000, speed: 0.21,
+        primaryDmg: 500, primaryRange: 2.9, spinDmg: 500, spinRange: 3.8, secondaryDmg: 1000, shiftDmg: 1000,
+        spinAnim: true, secondaryType: 'projectile', projColor: 0x3498db,
+        desc: 'E: Bite (500) | Hold E: Tail Spin (500) | F: Hydro Jet (1000)'
+    },
+    {
+        id: 'upgrade', name: 'Upgrade', modelPath: 'assets/models/aliens/upgrade.glb',
+        color: 0x00ff66, scale: [1.1, 1.95, 1.1], maxHp: 5000, speed: 0.17,
+        primaryDmg: 500, primaryRange: 2.8, spinDmg: 500, spinRange: 3.8, secondaryDmg: 1000, shiftDmg: 1000,
+        spinAnim: true, primaryColor: 0x00ff66, secondaryType: 'upgrade_possess',
+        desc: 'E: Fist (500) | Hold E: Spin (500) | F: Possess Box / Attack (1000) | SHIFT: Exit'
     },
     {
         id: 'ghostfreak', name: 'Ghostfreak', modelPath: 'assets/models/aliens/ghostfreak.glb',
@@ -83,13 +111,6 @@ export const ALIENS = [
         desc: 'E: Vine Whip (500) | Hold E: Spin (500) | F: Seed Bomb (1000) | SHIFT: Sky-Swing'
     },
     {
-        id: 'upgrade', name: 'Upgrade', modelPath: 'assets/models/aliens/upgrade.glb',
-        color: 0x00ff66, scale: [1.1, 1.95, 1.1], maxHp: 5000, speed: 0.17,
-        primaryDmg: 500, primaryRange: 2.8, spinDmg: 500, spinRange: 3.8, secondaryDmg: 1000, shiftDmg: 1000,
-        spinAnim: true, primaryColor: 0x00ff66, secondaryType: 'upgrade_possess',
-        desc: 'E: Fist (500) | Hold E: Spin (500) | F: Possess Box / Attack (1000) | SHIFT: Exit'
-    },
-    {
         id: 'upchuck', name: 'Upchuck', modelPath: 'assets/models/aliens/upchuck.glb',
         color: 0x58d68d, scale: [0.9, 1.4, 0.9], maxHp: 5000, speed: 0.16,
         primaryDmg: 500, primaryRange: 2.6, spinDmg: 500, spinRange: 3.6, secondaryDmg: 1000, shiftDmg: 1000,
@@ -109,27 +130,6 @@ export const ALIENS = [
         primaryDmg: 500, primaryRange: 3.6, spinDmg: 500, spinRange: 4.8, secondaryDmg: 1000, shiftDmg: 1000,
         spinAnim: true, primaryColor: 0xf4d03f, secondaryType: 'projectile', projColor: 0xf4d03f, canSwing: true, tetherColor: 0xf4d03f,
         desc: 'E: Bandage Whip (500) | Hold E: Spin (500) | F: Curse Bolt (1000) | SHIFT: Swing'
-    },
-    {
-        id: 'ripjaws', name: 'Ripjaws', modelPath: 'assets/models/aliens/ripjaws.glb',
-        color: 0x2980b9, scale: [1.05, 2.0, 1.1], maxHp: 5000, speed: 0.21,
-        primaryDmg: 500, primaryRange: 2.9, spinDmg: 500, spinRange: 3.8, secondaryDmg: 1000, shiftDmg: 1000,
-        spinAnim: true, secondaryType: 'projectile', projColor: 0x3498db,
-        desc: 'E: Bite (500) | Hold E: Tail Spin (500) | F: Hydro Jet (1000)'
-    },
-    {
-        id: 'wildmutt', name: 'Wildmutt', modelPath: 'assets/models/aliens/wildmutt.glb',
-        color: 0xd35400, scale: [1.3, 1.4, 1.4], maxHp: 5000, speed: 0.23,
-        primaryDmg: 500, primaryRange: 2.9, spinDmg: 500, spinRange: 3.9, secondaryDmg: 1000, shiftDmg: 1000,
-        spinAnim: true, secondaryType: 'cone', coneColor: 0xe67e22,
-        desc: 'E: Claw (500) | Hold E: Spin (500) | F: Sonic Roar Cone (1000)'
-    },
-    {
-        id: 'grey_matter', name: 'Grey Matter', modelPath: 'assets/models/aliens/grey_matter.glb',
-        color: 0x95a5a6, scale: [0.45, 0.75, 0.45], maxHp: 5000, speed: 0.22,
-        primaryDmg: 500, primaryRange: 2.2, spinDmg: 500, spinRange: 3.0, secondaryDmg: 1000, shiftDmg: 1000,
-        spinAnim: false, secondaryType: 'projectile', projColor: 0x2ecc71,
-        desc: 'E: Strike (500) | Hold E: Pulse (500) | F: Galvan Pulse Shot (1000)'
     },
     {
         id: 'blitzwolfer', name: 'Blitzwolfer', modelPath: 'assets/models/aliens/blitzwolfer.glb',

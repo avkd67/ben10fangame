@@ -25,26 +25,52 @@
     <!-- Overlay a tutto schermo per il lampeggiamento rosso sfocato ai bordi quando l'Omnitrix sta per scaricarsi -->
     <div id="low-energy-vignette"></div>
 
-    <!-- Pannello HUD principale in alto a sinistra con punteggio, ondata, forma attiva, HP e timer -->
-    <div id="hud">
+    <!-- MENÙ PRINCIPALE (estendibile con nuove modalità in futuro) -->
+    <div id="main-menu">
+        <div class="menu-box" id="main-menu-home">
+            <div class="omnitrix-badge"></div>
+            <h1>BEN 10</h1>
+            <p class="menu-subtitle">3D OMNITRIX ARENA</p>
+
+            <div class="menu-buttons" id="mode-buttons">
+                <button type="button" class="menu-btn primary" data-mode="infinite">INFINITE MODE</button>
+                <button type="button" class="menu-btn" id="btn-open-options">OPTIONS (10 FAVORITES)</button>
+            </div>
+        </div>
+
+        <!-- SOTTO-PANNELLO OPTIONS: Selezione 10 Alieni Preferiti (tasti 1-9, 0) -->
+        <div class="menu-box hidden" id="main-menu-options">
+            <h2>FAVORITE ALIENS (QUICK KEYS 1 - 0)</h2>
+            <p class="menu-subtitle">Click up to 10 aliens to bind them to keys 1–9 and 0 (usable only as Ben)</p>
+            <div id="favorites-slots-bar"></div>
+            <div class="alien-grid options-grid" id="options-alien-grid"></div>
+            <div class="options-footer">
+                <button type="button" class="menu-btn danger" id="btn-clear-favorites">CLEAR ALL</button>
+                <button type="button" class="menu-btn primary" id="btn-close-options">SAVE &amp; BACK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD DI GIOCO -->
+    <div id="hud" class="hidden">
         <div id="score">Score: 0</div>
         <div id="wave-info">Wave: 1</div>
-        <div id="form-name">Form: Ben Tennyson</div>
+        <div id="form-name">BEN TENNYSON</div>
 
         <!-- Barra della vita sull'HUD per Ben (2000 HP) o per l'Alieno attivo (5000 HP) -->
         <div class="player-hp-container">
             <div class="player-hp-bar-bg">
                 <div id="player-hp-fill"></div>
             </div>
-            <div id="player-hp-text">HP: 2000 / 2000</div>
+            <div id="player-hp-text">2000 / 2000 HP</div>
         </div>
 
         <div id="omnitrix">OMNITRIX READY (Press Q)</div>
-        <div id="ability-hint">E / Left Click: Fist | Hold: Spin</div>
+        <div id="ability-hint">E: Fist (500) | Hold E: Spin (500)</div>
         <div id="extra-status"></div>
     </div>
 
-    <!-- Barra della vita del Boss in alto al centro (nascosta finché non appare un Boss) -->
+    <!-- HUD BOSS -->
     <div id="boss-hud" class="hidden">
         <div id="boss-name">BOSS</div>
         <div class="boss-bar-bg">
@@ -53,17 +79,16 @@
         <div id="boss-hp-text">15000 / 15000</div>
     </div>
 
-    <!-- Finestra modale di selezione dell'alieno (aperta/chiusa con il tasto Q) -->
+    <!-- FINESTRA SELEZIONE ALIENO (Q) -->
     <div id="omnitrix-menu">
         <h3>SELECT ALIEN</h3>
-        <p>Click or use Arrow Keys + ENTER (Q / ESC to close)</p>
-        <!-- Contenitore griglia popolato dinamicamente da UIManager.js -->
+        <p>Click an alien to transform (Q / ESC to close)</p>
         <div class="alien-grid" id="alien-grid"></div>
     </div>
 
-    <!-- Legenda rapida dei controlli in basso -->
-    <div id="controls">
-        <b>W/S</b>: Forward/Back (Mouse) | <b>A/D</b>: Strafe | <b>SPACE</b>: Jump/Fly | <b>E/LMB</b>: Primary | <b>F/RMB</b>: Secondary | <b>SHIFT</b>: Special | <b>Q</b>: Omnitrix
+    <!-- LEGENDA COMANDI -->
+    <div id="controls" class="hidden">
+        <b>W/S</b>: Move | <b>A/D</b>: Strafe | <b>SPACE</b>: Jump/Fly | <b>E/LMB</b>: Primary | <b>F/RMB</b>: Secondary | <b>SHIFT</b>: Special | <b>Q</b>: Omnitrix | <b>1-0</b>: Quick Favorites
     </div>
 
     <!-- Punto di ingresso JavaScript principale del gioco -->
