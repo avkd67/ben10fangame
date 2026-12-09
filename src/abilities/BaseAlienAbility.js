@@ -9,11 +9,33 @@ import * as THREE from 'three';
 export class BaseAlienAbility {
     constructor(game) {
         this.game = game;
+        this._pendingCasts = [];
     }
 
-    onTransform(player) {}
-    onRevert(player) {}
-    onUpdate(player, input) {}
+    /**
+     * Programma l'esecuzione di un'azione dopo delayFrames frame (60 FPS).
+     */
+    scheduleCast(delayFrames, callback) {
+        if (!delayFrames || delayFrames <= 0) {
+            callback();
+            return;
+        }
+        this._pendingCasts.push({ frames: delayFrames, callback });
+    }
+
+    onTransform(player) { this._pendingCasts = []; }
+    onRevert(player) { this._pendingCasts = []; }
+    onUpdate(player, input) {
+        if (this._pendingCasts.length === 0) return;
+        for (let i = this._pendingCasts.length - 1; i >= 0; i--) {
+            this._pendingCasts[i].frames--;
+            if (this._pendingCasts[i].frames <= 0) {
+                const fn = this._pendingCasts[i].callback;
+                this._pendingCasts.splice(i, 1);
+                fn();
+            }
+        }
+    }
 
     /**
      * Moltiplicatore velocità dei nemici quando questo eroe è attivo (es. XLR8 = 0.22).

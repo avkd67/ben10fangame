@@ -24,6 +24,7 @@ import { BlitzwolferAbility } from './aliens/BlitzwolferAbility.js';
 import { FrankenstrikeAbility } from './aliens/FrankenstrikeAbility.js';
 import { EyeGuyAbility } from './aliens/EyeGuyAbility.js';
 import { WayBigAbility } from './aliens/WayBigAbility.js';
+import { BuzzshockAbility } from './aliens/BuzzshockAbility.js';
 export class AbilityRegistry {
     /**
      * Istanzia tutti gli handler delle abilità speciali e li mappa per ID alieno.
@@ -45,13 +46,14 @@ export class AbilityRegistry {
             ghostfreak: new GhostfreakAbility(game),
             cannonbolt: new CannonboltAbility(game),
             wildvine: new WildvineAbility(game),
-            upchuck: new UpchuckAbility(game),
-            ditto: new DittoAbility(game),
-            snare_oh: new SnareOhAbility(game),
+            buzzshock: new BuzzshockAbility(game),
             blitzwolfer: new BlitzwolferAbility(game),
+            snare_oh: new SnareOhAbility(game),
+            upchuck: new UpchuckAbility(game),
             frankenstrike: new FrankenstrikeAbility(game),
             eye_guy: new EyeGuyAbility(game),
-            way_big: new WayBigAbility(game)
+            way_big: new WayBigAbility(game),
+            ditto: new DittoAbility(game)
         };
     }
 

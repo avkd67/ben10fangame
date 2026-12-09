@@ -111,6 +111,13 @@ export const ALIENS = [
         desc: 'E: Vine Whip (500) | Hold E: Spin (500) | F: Seed Bomb (1000) | SHIFT: Sky-Swing'
     },
     {
+        id: 'buzzshock', name: 'Buzzshock', modelPath: 'assets/models/aliens/buzzshock.glb',
+        color: 0x050505, scale: [0.65, 1.05, 0.65], maxHp: 4500, speed: 0.24,
+        primaryDmg: 450, primaryRange: 2.5, spinDmg: 450, spinRange: 3.4, secondaryDmg: 900, shiftDmg: 900,
+        spinAnim: true, primaryColor: 0x00ff88, canFly: true,
+        desc: 'E: Spark Jab (450) | Hold E: Volt Spin (450) | RMB/F: 5-Chain Lightning (900) | SHIFT: Volt Dash (900)'
+    },
+    {
         id: 'upchuck', name: 'Upchuck', modelPath: 'assets/models/aliens/upchuck.glb',
         color: 0x58d68d, scale: [0.9, 1.4, 0.9], maxHp: 5000, speed: 0.16,
         primaryDmg: 500, primaryRange: 2.6, spinDmg: 500, spinRange: 3.6, secondaryDmg: 1000, shiftDmg: 1000,
