@@ -6,6 +6,13 @@
 import { BaseAlienAbility } from '../BaseAlienAbility.js';
 import { SkillPool } from '../skills/SkillPool.js';
 
+
+const GHOSTFREAK_ABILITIES = {
+    primary:   { name: 'Ghost Claw', cooldown: 0.40 },
+    secondary: { name: 'Scare',    cooldown: 4.0  },
+    shift:     { name: 'Intangibility', cooldown: 6.5  }
+};
+
 // Parametri personalizzabili di Ghostfreak
 const GHOSTFREAK_PARAMS = {
     scareRange: 6.5,              // Ampiezza d'area (lunghezza del cono spettrale su F)
@@ -18,6 +25,11 @@ const GHOSTFREAK_PARAMS = {
 };
 
 export class GhostfreakAbility extends BaseAlienAbility {
+    
+    constructor(game) {
+        super(game, GHOSTFREAK_ABILITIES);
+    }
+    
     onSecondary(player) {
         const secDmg = player.activeAlien.secondaryDmg || 1000;
         SkillPool.emitCone(this.game, player, {
@@ -35,6 +47,8 @@ export class GhostfreakAbility extends BaseAlienAbility {
     onShiftPress(player) {
         player.isIntangible = true;
         player._setModelOpacity(GHOSTFREAK_PARAMS.phaseOpacity);
+    
+        this.setSlotActive('shift', true);
     }
 
     /**
@@ -48,6 +62,9 @@ export class GhostfreakAbility extends BaseAlienAbility {
     releasePhase(player) {
         player.isIntangible = false;
         player._setModelOpacity(1.0);
+        // Ora parte il cooldown definito in GHOSTFREAK_ABILITIES.shift.cooldown
+        this.startCooldown('shift');
+
         const shiftDmg = (player.activeAlien && player.activeAlien.shiftDmg) ? player.activeAlien.shiftDmg : 1000;
         SkillPool.shockwave(this.game, player, {
             dmg: shiftDmg,

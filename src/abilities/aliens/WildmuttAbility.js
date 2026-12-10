@@ -2,42 +2,73 @@
  * FILE: src/abilities/aliens/WildmuttAbility.js
  * SCOPO: Gestisce il moveset di Wildmutt (ruggito sonico frontale su F e balzo ferino su SHIFT).
  */
+
+import * as THREE from 'three';
 import { BaseAlienAbility } from '../BaseAlienAbility.js';
 import { SkillPool } from '../skills/SkillPool.js';
 
-// Parametri personalizzabili di Wildmutt
-const WILDMUTT_PARAMS = {
-    roarRange: 6.5,               // Ampiezza d'area (lunghezza del ruggito sonico)
-    roarAngle: Math.PI / 3.5,     // Ampiezza d'area (apertura angolare del ruggito)
-    roarCastDelay: 6,             // Tempo d'attesa prima dell'attacco (frame di caricamento)
-    roarKnockback: 2.3,           // Spinta del ruggito sonico
-    pounceDistance: 6.2,          // Velocità / distanza dello scatto ferino su SHIFT
-    pounceWidth: 2.4,             // Ampiezza d'area laterale del balzo
-    colorHex: 0xe67e22            // Colore visivo dell'onda sonora
+
+const WILDMUTT_ABILITIES = {
+    primary:   { name: 'Wild Claw',    cooldown: 0.30 },
+    secondary: { name: 'Mutt Bite', cooldown: 6.0  },
+    shift:     { name: '—',             cooldown: 0, hasShift: false }
 };
 
+// Parametri personalizzabili di Wildmutt
+const WILDMUTT_PARAMS = {
+    leapSearchRange: 14.0,
+    biteDamage: 3000,
+    biteKnockback: 2.8,
+    colorHex: 0xe67e22
+};
 export class WildmuttAbility extends BaseAlienAbility {
-    onSecondary(player) {
-        const secDmg = player.activeAlien.secondaryDmg || 1000;
-        this.scheduleCast(WILDMUTT_PARAMS.roarCastDelay, () => {
-            SkillPool.emitCone(this.game, player, {
-                dmg: secDmg,
-                range: WILDMUTT_PARAMS.roarRange,
-                angle: WILDMUTT_PARAMS.roarAngle,
-                colorHex: WILDMUTT_PARAMS.colorHex,
-                knockback: WILDMUTT_PARAMS.roarKnockback
-            });
-        });
+    constructor(game) {
+        super(game, WILDMUTT_ABILITIES);
     }
 
-    onShiftPress(player) {
-        const shiftDmg = player.activeAlien.shiftDmg || 1000;
-        SkillPool.dash(this.game, player, {
-            distance: WILDMUTT_PARAMS.pounceDistance,
-            dmg: shiftDmg,
-            hitWidth: WILDMUTT_PARAMS.pounceWidth,
-            colorHex: WILDMUTT_PARAMS.colorHex,
-            knockback: 2.0
-        });
+    onSecondary(player) {
+        const origin = player.activeMesh.position;
+        let nearestIdx = -1;
+        let bestDist = WILDMUTT_PARAMS.leapSearchRange;
+
+        for (let i = 0; i < this.game.enemies.length; i++) {
+            const enemy = this.game.enemies[i];
+            if (!enemy || !enemy.mesh) continue;
+            const d = origin.distanceTo(enemy.mesh.position);
+            if (d < bestDist) {
+                bestDist = d;
+                nearestIdx = i;
+            }
+        }
+
+        // Se non c'è nessun nemico nel raggio di balzo, non consumare cooldown
+        if (nearestIdx === -1) {
+            this.setSlotActive('secondary', true);
+            setTimeout(() => this.setSlotActive('secondary', false), 0);
+            return;
+        }
+
+        const target = this.game.enemies[nearestIdx];
+        const targetPos = target.mesh.position.clone();
+        const startPos = origin.clone();
+
+        // Orienta Wildmutt verso il bersaglio e atterra appena davanti a lui
+        const dir = new THREE.Vector3().subVectors(targetPos, startPos);
+        dir.y = 0;
+        if (dir.lengthSq() > 0.001) {
+            dir.normalize();
+            player.activeMesh.rotation.y = Math.atan2(dir.x, dir.z);
+            player.activeMesh.position.x = THREE.MathUtils.clamp(targetPos.x - dir.x * 1.1, -24, 24);
+            player.activeMesh.position.z = THREE.MathUtils.clamp(targetPos.z - dir.z * 1.1, -24, 24);
+        }
+
+        // Effetto scia del balzo + onda d'impatto del morso
+        this.game.vfx.spawnLightningBolt(startPos, targetPos, WILDMUTT_PARAMS.colorHex);
+        this.game.vfx.showSemiRing(player.activeMesh.position, player.activeMesh.rotation.y, 2.8, WILDMUTT_PARAMS.colorHex);
+
+        const biteDmg = player.activeAlien.secondaryDmg || WILDMUTT_PARAMS.biteDamage;
+        this.game.damageEnemy(nearestIdx, biteDmg, WILDMUTT_PARAMS.biteKnockback, startPos);
     }
+
+    onShiftPress(player) {}
 }

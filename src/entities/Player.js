@@ -26,6 +26,7 @@ export class Player {
         this.game.scene.add(this.root);
 
         this.activeAlien = null;
+        this.benHandler = this.game.abilities.defaultHandler;
         this.activeHandler = null;
         this.alienTimer = 0;
         this.cooldown = 0;
@@ -87,6 +88,10 @@ export class Player {
     getForwardVector() {
         const m = this.activeMesh;
         return new THREE.Vector3(Math.sin(m.rotation.y), 0, Math.cos(m.rotation.y)).normalize();
+    }
+
+    get currentAbilityHandler() {
+        return this.activeHandler || this.benHandler;
     }
 
     /**
@@ -227,7 +232,7 @@ export class Player {
 
         this._cleanupRollState();
         this.activeAlien = alien;
-        this.activeHandler = this.game.abilities.get(alien.id);
+        this.activeHandler = this.game.abilities.get(alien.id) || this.benHandler;
         this.alienTimer = MAX_ALIEN_DURATION;
         this._blinkPhase = 0;
         this.speed = alien.speed;
@@ -240,16 +245,25 @@ export class Player {
         this._setVisualModel(alien);
         this._syncHealthUI();
 
+        if (this.activeHandler && this.activeHandler.onTransform) {
+            this.activeHandler.onTransform(this);
+        }
+
+        const handler = this.currentAbilityHandler;
+        const dynamicDesc = (handler && typeof handler.getSummaryText === 'function')
+            ? handler.getSummaryText()
+            : alien.desc;
+
         const hexColor = '#' + alien.color.toString(16).padStart(6, '0');
         this.game.events.emit('player:transformed', {
             name: alien.name,
             color: hexColor,
-            desc: alien.desc
+            desc: dynamicDesc
         });
         this.game.events.emit('player:extraStatus', '');
 
-        if (this.activeHandler && this.activeHandler.onTransform) {
-            this.activeHandler.onTransform(this);
+        if (handler && typeof handler.getCooldownState === 'function') {
+            this.game.events.emit('abilities:updated', handler.getCooldownState(false));
         }
     }
 
@@ -330,8 +344,16 @@ export class Player {
         this._setVisualModel(BEN_CONFIG);
         this._syncHealthUI();
 
-        this.game.events.emit('player:reverted', { desc: BEN_CONFIG.desc });
+        const benSummary = (this.benHandler && typeof this.benHandler.getSummaryText === 'function')
+            ? this.benHandler.getSummaryText()
+            : BEN_CONFIG.desc;
+
+        this.game.events.emit('player:reverted', { desc: benSummary });
         this.game.events.emit('player:extraStatus', '');
+
+        if (this.benHandler && typeof this.benHandler.getCooldownState === 'function') {
+            this.game.events.emit('abilities:updated', this.benHandler.getCooldownState(true));
+        }
     }
 
     /**
@@ -367,14 +389,27 @@ export class Player {
         this._setVisualModel(BEN_CONFIG);
         this._syncHealthUI();
         this.game.events.emit('omnitrix:warningBlink', { intensity: 0 });
-        this.game.events.emit('player:reverted', { desc: BEN_CONFIG.desc });
+
+        const benSummary = (this.benHandler && typeof this.benHandler.getSummaryText === 'function')
+            ? this.benHandler.getSummaryText()
+            : BEN_CONFIG.desc;
+
+        this.game.events.emit('player:reverted', { desc: benSummary });
         this.game.events.emit('player:extraStatus', '');
+
+        if (this.benHandler && typeof this.benHandler.getCooldownState === 'function') {
+            this.game.events.emit('abilities:updated', this.benHandler.getCooldownState(true));
+        }
     }
 
     /**
      * Esegue l'attacco primario rapido (Tap E / Click sinistro).
      */
     triggerPrimarySemicircle() {
+        if (this.disablePrimaryDuringShift) return;
+        const handler = this.currentAbilityHandler;
+        if (handler && !handler.canUse('primary')) return;
+
         const cfg = this.activeAlien || BEN_CONFIG;
         const upg = this.game.abilities.get('upgrade');
         const possessed = upg ? upg.possessed : null;
@@ -398,6 +433,8 @@ export class Player {
         if (this.activeHandler && this.activeHandler.onPrimary) {
             this.activeHandler.onPrimary(this, cfg.primaryDmg, cfg.primaryRange, forward);
         }
+
+        if (handler) handler.startCooldown('primary');
     }
 
     /**
@@ -439,8 +476,15 @@ export class Player {
             return;
         }
 
-        if (this.activeHandler && this.activeHandler.onSecondary) {
-            this.activeHandler.onSecondary(this);
+        const handler = this.currentAbilityHandler;
+        if (!handler || !handler.canUse('secondary')) return;
+
+        if (handler.onSecondary) {
+            handler.onSecondary(this);
+        }
+        // Avvia il cooldown solo se l'abilità non si è messa in modalità "active" (es. hold)
+        if (!handler.activeSlots.secondary) {
+            handler.startCooldown('secondary');
         }
     }
 
@@ -460,8 +504,16 @@ export class Player {
      */
     handleShiftPress() {
         if (!this.activeAlien) return;
-        if (this.activeHandler && this.activeHandler.onShiftPress) {
-            this.activeHandler.onShiftPress(this);
+
+        const handler = this.currentAbilityHandler;
+        if (!handler || !handler.canUse('shift')) return;
+
+        if (handler.onShiftPress) {
+            handler.onShiftPress(this);
+        }
+        // Se onShiftPress non ha attivato una fase hold (come Ghostfreak/Cannonbolt), avvia subito il cooldown
+        if (!handler.activeSlots.shift) {
+            handler.startCooldown('shift');
         }
     }
 
@@ -679,8 +731,14 @@ export class Player {
         activeM.position.x = THREE.MathUtils.clamp(activeM.position.x, -24, 24);
         activeM.position.z = THREE.MathUtils.clamp(activeM.position.z, -24, 24);
 
-        if (this.activeHandler && this.activeHandler.onUpdate) {
-            this.activeHandler.onUpdate(this, input);
+        const handler = this.currentAbilityHandler;
+        if (handler && typeof handler.onUpdate === 'function') {
+            handler.onUpdate(this, input);
+        }
+
+        // Invia all'HUD in basso a destra nome mossa e cooldown di LMB, RMB e SHIFT
+        if (handler && typeof handler.getCooldownState === 'function') {
+            this.game.events.emit('abilities:updated', handler.getCooldownState(!this.activeAlien));
         }
 
         if (this.rollHitCooldown > 0) this.rollHitCooldown--;

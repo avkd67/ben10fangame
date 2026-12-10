@@ -31,8 +31,12 @@ export class AbilityRegistry {
      * @param {Game} game - Riferimento all'istanza principale del gioco.
      */
     constructor(game) {
-        this.defaultHandler = new BaseAlienAbility(game);
-        // Mappa { alienId: AbilityInstance }
+        this.defaultHandler = new BaseAlienAbility(game, {
+            primary:   { name: 'Punch', cooldown: 0.45 },
+            secondary: { name: '—',     cooldown: 0 },
+            shift:     { name: '—',     cooldown: 0, hasShift: false }
+        });
+
         this.handlers = {
             heatblast: new HeatblastAbility(game),
             wildmutt: new WildmuttAbility(game),

@@ -5,8 +5,14 @@
 import { BaseAlienAbility } from '../BaseAlienAbility.js';
 import { SkillPool } from '../skills/SkillPool.js';
 
+const DIAMONDHEAD_ABILITIES = {
+    primary:   { name: 'Lapis Fist',  cooldown: 0.40 },
+    secondary: { name: 'Crystal Shard',  cooldown: 2.5  },
+    shift:     { name: 'Crazy Diamonds', cooldown: 7.0  }
+};
+
 const DIAMONDHEAD_PARAMS = {
-    shardSpeed: 0.46,
+    shardSpeed: 0.50,
     shardRadius: 1.25,
     zoneRadius: 4.2,
     zoneDuration: 260,
@@ -23,7 +29,8 @@ export class DiamondheadAbility extends BaseAlienAbility {
             speed: DIAMONDHEAD_PARAMS.shardSpeed,
             life: 85,
             hitRadius: DIAMONDHEAD_PARAMS.shardRadius,
-            colorHex: DIAMONDHEAD_PARAMS.colorHex
+            colorHex: DIAMONDHEAD_PARAMS.colorHex,
+            isCrystal: true
         });
     }
 

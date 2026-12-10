@@ -1,13 +1,16 @@
 /**
  * FILE: src/entities/Projectile.js
- * SCOPO: Rappresenta qualsiasi proiettile lanciato dal giocatore (sfere energetiche, semi,
- * massi giganti di Four Arms/Stinkfly) o dai nemici/boss (colpi laser rossi).
+ * SCOPO: Rappresenta un singolo proiettile lanciato dal giocatore o da un boss/nemico.
+ *        Supporta proiettili standard, massi rotanti e cristalli a doppia punta di Diamondhead.
  */
 import * as THREE from 'three';
 
-// Geometrie condivise per ottimizzare la memoria durante lo spawn di molti proiettili
-const SMALL_PROJ_GEO = new THREE.SphereGeometry(0.35, 12, 12);
-const BOULDER_GEO = new THREE.DodecahedronGeometry(0.85, 0);
+const SMALL_PROJ_GEO = new THREE.SphereGeometry(0.26, 8, 8);
+const BOULDER_GEO = new THREE.DodecahedronGeometry(0.55, 0);
+
+// Cristallo a doppia punta (ottaedro affusolato allineato sull'asse +Z di lookAt)
+const CRYSTAL_GEO = new THREE.OctahedronGeometry(0.55, 0);
+CRYSTAL_GEO.scale(0.32, 0.32, 1.55);
 
 export class Projectile {
     /**
@@ -15,33 +18,46 @@ export class Projectile {
      * @param {THREE.Scene} scene - Scena 3D.
      * @param {Object} params - Parametri del proiettile (pos, dir, speed, life, dmg, hitRadius, colorHex, isBoulder, fromEnemy).
      */
-    constructor(scene, { pos, dir, speed = 0.38, life = 90, dmg = 2, hitRadius = 1.3, colorHex = 0x2ecc71, isBoulder = false, fromEnemy = false }) {
+    constructor(scene, {
+        pos,
+        dir,
+        speed = 0.38,
+        life = 90,
+        dmg = 2,
+        hitRadius = 1.3,
+        colorHex = 0x2ecc71,
+        isBoulder = false,
+        isCrystal = false,
+        fromEnemy = false
+    }) {
         // Riferimento alla scena per la rimozione finale
         this.scene = scene;
-        // Vettore direzione normalizzato sul piano orizzontale
         this.dir = dir.clone().normalize();
-        // Velocità di avanzamento per frame
         this.speed = speed;
-        // Tempo di vita residuo in frame
         this.life = life;
-        // Danno inflitto all'impatto
         this.dmg = dmg;
-        // Raggio della sfera di collisione
         this.hitRadius = hitRadius;
-        // True se è un masso rotante (Four Arms / Stinkfly)
         this.isBoulder = isBoulder;
-        // True se sparato da un nemico o un boss (colpisce il giocatore)
+        this.isCrystal = isCrystal;
         this.fromEnemy = fromEnemy;
 
-        const geo = isBoulder ? BOULDER_GEO : SMALL_PROJ_GEO;
+        const geo = isBoulder ? BOULDER_GEO : (isCrystal ? CRYSTAL_GEO : SMALL_PROJ_GEO);
         const mat = isBoulder
             ? new THREE.MeshStandardMaterial({ color: 0x7f8c8d, roughness: 0.9 })
-            : new THREE.MeshBasicMaterial({ color: colorHex });
+            : isCrystal
+                ? new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.35, roughness: 0.25 })
+                : new THREE.MeshBasicMaterial({ color: colorHex });
 
-        // Mesh 3D visibile nella scena
+        // mesh 3d visibile nella scena
         this.mesh = new THREE.Mesh(geo, mat);
         this.mesh.position.copy(pos);
-        if (isBoulder) this.mesh.castShadow = true;
+
+        if (isCrystal) {
+            this.mesh.lookAt(pos.clone().add(this.dir));
+        }
+        if (isBoulder) {
+            this.mesh.castShadow = true;
+        }
 
         this.scene.add(this.mesh);
     }
@@ -54,6 +70,8 @@ export class Projectile {
         if (this.isBoulder) {
             this.mesh.rotation.x += 0.15;
             this.mesh.rotation.z += 0.12;
+        } else if (this.isCrystal) {
+            this.mesh.rotation.z += 0.18;
         }
         this.life--;
     }

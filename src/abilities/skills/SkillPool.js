@@ -89,6 +89,7 @@ export const SkillPool = {
         hitRadius = 1.3,
         colorHex = 0x2ecc71,
         isBoulder = false,
+        isCrystal = false,
         spawnHeight = 0.95
     } = {}) {
         const pos = player.activeMesh.position.clone();
@@ -101,7 +102,8 @@ export const SkillPool = {
             dmg,
             hitRadius,
             colorHex,
-            isBoulder
+            isBoulder,
+            isCrystal
         });
     },
 

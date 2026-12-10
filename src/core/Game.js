@@ -70,6 +70,13 @@ export class Game {
 
         // Nascondi il player finché non inizia una partita dal Menù Principale
         this.player.root.visible = false;
+
+        this.ui = new UIManager(this.events, this.input, {
+            abilities: this.abilities,
+            onSelectAlien: (alien) => this.player.transform(alien),
+            onStartMode: (mode) => this.startMode(mode),
+            onReturnToMenu: () => this.returnToMenu()
+        });
     }
 
     /**
@@ -176,7 +183,7 @@ export class Game {
         });
 
         this.events.on('input:blur', () => {
-            if (this.player.isIntangible) this.player.releaseGhostfreakPhase();
+            const gf = this.abilities.get('ghostfreak'); if (gf) gf.releasePhase(this.player);
             if (this.player.isRolling) this.player.handleShiftRelease();
         });
 

@@ -13,11 +13,12 @@ export class UIManager {
      * Collega i riferimenti DOM dell'HUD e registra i listener sugli eventi del gioco.
      * @param {EventBus} events - Bus eventi centrale.
      * @param {InputManager} input - Gestore input per sincronizzare menuOpen.
-     * @param {Object} callbacks - Oggetto con callback { onSelectAlien, onStartMode, onReturnToMenu }.
+     * @param {Object} callbacks - Oggetto con callback { abilities, onSelectAlien, onStartMode, onReturnToMenu }.
      */
     constructor(events, input, callbacks = {}) {
         this.events = events;
         this.input = input;
+        this.abilities = callbacks.abilities || null;
         this.onSelectAlien = callbacks.onSelectAlien;
         this.onStartMode = callbacks.onStartMode;
         this.onReturnToMenu = callbacks.onReturnToMenu;
@@ -48,6 +49,7 @@ export class UIManager {
         this.hpTextEl = document.getElementById('player-hp-text') || document.getElementById('hp-text');
         this.waveEl = document.getElementById('wave-info') || document.getElementById('wave-count') || document.getElementById('wave-num');
         this.scoreEl = document.getElementById('score') || document.getElementById('score-count') || document.getElementById('score-num');
+        this.abilityHudEl = this._createAbilityCooldownHUD();
 
         // Riferimenti HUD Boss
         this.bossHudEl = document.getElementById('boss-hud');
@@ -117,6 +119,7 @@ export class UIManager {
      */
     showMainMenu() {
         this.isGameOverOpen = false;
+        if (this.abilityHudEl) this.abilityHudEl.style.display = 'none';
         if (this.pauseOverlay) this.pauseOverlay.style.display = 'none';
         if (this.gameOverOverlay) this.gameOverOverlay.style.display = 'none';
         if (this.bossHudEl) this.bossHudEl.classList.add('hidden');
@@ -147,6 +150,7 @@ export class UIManager {
                     if (this.mainMenuEl) this.mainMenuEl.classList.add('hidden');
                     if (this.hudEl) this.hudEl.classList.remove('hidden');
                     if (this.controlsEl) this.controlsEl.classList.remove('hidden');
+                    if (this.abilityHudEl) this.abilityHudEl.style.display = 'flex';
                     if (typeof this.onStartMode === 'function') {
                         this.onStartMode(mode);
                     }
@@ -215,11 +219,16 @@ export class UIManager {
             const hexColor = '#' + alien.color.toString(16).padStart(6, '0');
             card.style.borderColor = hexColor;
 
+            const handler = this.abilities ? this.abilities.get(alien.id) : null;
+            const abilitySummary = (handler && typeof handler.getSummaryText === 'function')
+                ? handler.getSummaryText()
+                : alien.desc;
+
             card.innerHTML = `
                 ${isFav ? `<span class="fav-badge">KEY ${keyNum}</span>` : ''}
                 <div class="alien-dot" style="background: ${hexColor}; box-shadow: 0 0 10px ${hexColor};"></div>
                 <strong style="color: ${hexColor}">${idx + 1}. ${alien.name}</strong>
-                <p style="color: #dcdde1;">${alien.desc}</p>
+                <p style="color: #dcdde1;">${abilitySummary}</p>
             `;
 
             card.addEventListener('click', () => {
@@ -344,6 +353,7 @@ export class UIManager {
                 this.isGameOverOpen = false;
                 overlay.style.display = 'none';
                 if (this.bossHudEl) this.bossHudEl.classList.add('hidden');
+                if (this.abilityHudEl) this.abilityHudEl.style.display = 'flex';
                 if (typeof this.onStartMode === 'function') {
                     this.onStartMode(this.lastMode || 'infinite');
                 }
@@ -361,6 +371,37 @@ export class UIManager {
     }
 
     /**
+     * Crea il pannello in basso a destra con LMB/E, RMB/F e SHIFT,
+     * mostrando cosa fa ogni tasto e il conto alla rovescia del cooldown.
+     */
+    _createAbilityCooldownHUD() {
+        let container = document.getElementById('ability-cooldown-hud');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'ability-cooldown-hud';
+            document.body.appendChild(container);
+        }
+        container.style.display = 'none';
+
+        const slots = [
+            { key: 'primary',   shortcut: 'LMB / E' },
+            { key: 'secondary', shortcut: 'RMB / F' },
+            { key: 'shift',     shortcut: 'SHIFT'   }
+        ];
+
+        container.innerHTML = slots.map(s => `
+            <div class="ability-slot-card ready" id="cd-card-${s.key}">
+                <div class="ability-slot-fill" id="cd-fill-${s.key}"></div>
+                <div class="ability-slot-key">${s.shortcut}</div>
+                <div class="ability-slot-name" id="cd-name-${s.key}">Punch</div>
+                <div class="ability-slot-timer" id="cd-timer-${s.key}">READY</div>
+            </div>
+        `).join('');
+
+        return container;
+    }
+
+    /**
      * Popola la griglia di selezione degli alieni nell'Omnitrix numerandoli da 1 a 19.
      */
     _buildAlienGrid() {
@@ -373,10 +414,17 @@ export class UIManager {
             card.className = 'alien-card';
             const hexColor = '#' + alien.color.toString(16).padStart(6, '0');
             card.style.borderColor = hexColor;
+
+            // Legge i nomi delle mosse direttamente dal rispettivo XAbility.js!
+            const handler = this.abilities ? this.abilities.get(alien.id) : null;
+            const abilitySummary = (handler && typeof handler.getSummaryText === 'function')
+                ? handler.getSummaryText()
+                : alien.desc;
+
             card.innerHTML = `
                 <div class="alien-dot" style="background: ${hexColor}; box-shadow: 0 0 10px ${hexColor};"></div>
                 <strong style="color: ${hexColor}">${idx + 1}. ${alien.name}</strong>
-                <p style="color: #dcdde1;">${alien.desc}</p>
+                <p style="color: #dcdde1;">${abilitySummary}</p>
             `;
             card.addEventListener('click', () => {
                 this.toggleMenu(false);
@@ -528,6 +576,41 @@ export class UIManager {
         const updateScore = (score) => {
             if (this.scoreEl) this.scoreEl.innerText = `Score: ${score}`;
         };
+
+        // Aggiorna i 3 box abilità/cooldown in basso a destra (nascondendo quelli non disponibili)
+        this.events.on('abilities:updated', (state) => {
+            for (const slot of ['primary', 'secondary', 'shift']) {
+                const info = state[slot];
+                const cardEl = document.getElementById(`cd-card-${slot}`);
+                const nameEl = document.getElementById(`cd-name-${slot}`);
+                const timerEl = document.getElementById(`cd-timer-${slot}`);
+                const fillEl = document.getElementById(`cd-fill-${slot}`);
+                if (!cardEl || !info) continue;
+
+                // Nasconde il box se l'alieno non ha SHIFT (es. Wildmutt, Grey Matter) o se sei Ben (solo LMB)
+                if (!info.available || (slot === 'shift' && info.hasShift === false)) {
+                    cardEl.style.display = 'none';
+                    continue;
+                }
+
+                cardEl.style.display = 'block';
+                nameEl.innerText = info.name;
+
+                if (info.active) {
+                    cardEl.className = 'ability-slot-card active-hold';
+                    fillEl.style.transform = 'scaleY(1)';
+                    timerEl.innerText = 'ACTIVE';
+                } else if (info.remainingSec > 0) {
+                    cardEl.className = 'ability-slot-card on-cooldown';
+                    fillEl.style.transform = `scaleY(${info.ratio.toFixed(3)})`;
+                    timerEl.innerText = `${info.remainingSec.toFixed(1)}s`;
+                } else {
+                    cardEl.className = 'ability-slot-card ready';
+                    fillEl.style.transform = 'scaleY(0)';
+                    timerEl.innerText = 'READY';
+                }
+            }
+        });
 
         this.events.on('wave:changed', updateWave);
         this.events.on('game:waveChanged', updateWave);

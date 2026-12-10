@@ -6,6 +6,12 @@
 import { BaseAlienAbility } from '../BaseAlienAbility.js';
 import { SkillPool } from '../skills/SkillPool.js';
 
+const BUZZSHOCK_ABILITIES = {
+    primary:   { name: 'Spark Jab',         cooldown: 0.30 },
+    secondary: { name: '5-Chain Lightning', cooldown: 3.5  },
+    shift:     { name: 'Volt Dash',         cooldown: 5.0  }
+};
+
 // Parametri personalizzabili di Buzzshock
 const BUZZSHOCK_PARAMS = {
     lightningRange: 10.5,         // Gittata del fulmine rapido su F
@@ -19,6 +25,11 @@ const BUZZSHOCK_PARAMS = {
 };
 
 export class BuzzshockAbility extends BaseAlienAbility {
+    
+    constructor(game) {
+        super(game, BUZZSHOCK_ABILITIES);
+    }
+    
     onSecondary(player) {
         const secDmg = player.activeAlien.secondaryDmg || 900;
         this.scheduleCast(BUZZSHOCK_PARAMS.lightningCastDelay, () => {
