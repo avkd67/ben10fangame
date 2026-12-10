@@ -33,6 +33,8 @@ export class Enemy {
         // Timer interno usato dai nemici 'ranged' per cadenzare gli spari
         this.aiTimer = Math.floor(Math.random() * 60);
 
+        this.rootTimer = 0;
+
         // Gruppo 3D del nemico nella scena
         this.mesh = modelFactory.createCharacterGroup(config);
         this.mesh.position.copy(spawnPos);
@@ -79,7 +81,12 @@ export class Enemy {
      * @param {number} speedMultiplier - Moltiplicatore velocità (es. 0.22 quando XLR8 è attivo).
      * @returns {number} Distanza orizzontale attuale dal giocatore.
      */
-    update(game, speedMultiplier) {
+    update(game, speedMultiplier = 1.0) {
+        if (this.rootTimer > 0) {
+            this.rootTimer--;
+            return Infinity; // Bloccato sul posto 
+        }
+
         const targetPos = game.player.activeMesh.position;
         const toPlayer = new THREE.Vector3().subVectors(targetPos, this.mesh.position);
         toPlayer.y = 0;
@@ -115,6 +122,10 @@ export class Enemy {
         }
 
         return dist;
+    }
+
+    applyRoot(frames) {
+        this.rootTimer = Math.max(this.rootTimer || 0, frames);
     }
 
     /**

@@ -28,7 +28,8 @@ export class Projectile {
         colorHex = 0x2ecc71,
         isBoulder = false,
         isCrystal = false,
-        fromEnemy = false
+        fromEnemy = false,
+        rootFrames = 0
     }) {
         // Riferimento alla scena per la rimozione finale
         this.scene = scene;
@@ -40,6 +41,7 @@ export class Projectile {
         this.isBoulder = isBoulder;
         this.isCrystal = isCrystal;
         this.fromEnemy = fromEnemy;
+        this.rootFrames = rootFrames;
 
         const geo = isBoulder ? BOULDER_GEO : (isCrystal ? CRYSTAL_GEO : SMALL_PROJ_GEO);
         const mat = isBoulder

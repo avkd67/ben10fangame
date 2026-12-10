@@ -90,7 +90,9 @@ export const SkillPool = {
         colorHex = 0x2ecc71,
         isBoulder = false,
         isCrystal = false,
-        spawnHeight = 0.95
+        rootFrames = 0,
+        spawnHeight = 0.95,
+        ...extraOpts
     } = {}) {
         const pos = player.activeMesh.position.clone();
         pos.y += spawnHeight;
@@ -103,7 +105,9 @@ export const SkillPool = {
             hitRadius,
             colorHex,
             isBoulder,
-            isCrystal
+            isCrystal,
+            rootFrames,
+            ...extraOpts
         });
     },
 

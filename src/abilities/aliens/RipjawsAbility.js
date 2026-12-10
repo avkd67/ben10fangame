@@ -6,38 +6,20 @@
 import { BaseAlienAbility } from '../BaseAlienAbility.js';
 import { SkillPool } from '../skills/SkillPool.js';
 
-// Parametri personalizzabili di Ripjaws
-const RIPJAWS_PARAMS = {
-    jetSpeed: 0.46,               // Velocità del getto idrico
-    jetRadius: 1.4,               // Ampiezza d'area del proiettile d'acqua
-    jetCastDelay: 5,              // Tempo d'attesa prima dell'attacco (frame)
-    lungeDistance: 5.8,           // Velocità / distanza dello scatto predatore su SHIFT
-    lungeWidth: 2.2,              // Ampiezza d'area del morso in scatto
-    colorHex: 0x2980b9            // Colore blu abissale
+const RIPJAWS_ABILITIES = {
+    primary:   { name: 'Steel Jaws', cooldown: 0.35 },
+    secondary: { name: 'Razor Bite', cooldown: 3.0  },
+    shift:     { name: 'Aqua Lunge', cooldown: 4.5  }
 };
 
-export class RipjawsAbility extends BaseAlienAbility {
-    onSecondary(player) {
-        const secDmg = player.activeAlien.secondaryDmg || 1000;
-        this.scheduleCast(RIPJAWS_PARAMS.jetCastDelay, () => {
-            SkillPool.shootProjectile(this.game, player, {
-                dmg: secDmg,
-                speed: RIPJAWS_PARAMS.jetSpeed,
-                life: 85,
-                hitRadius: RIPJAWS_PARAMS.jetRadius,
-                colorHex: RIPJAWS_PARAMS.colorHex
-            });
-        });
-    }
+// Parametri personalizzabili di Ripjaws
 
-    onShiftPress(player) {
-        const shiftDmg = player.activeAlien.shiftDmg || 1000;
-        SkillPool.dash(this.game, player, {
-            distance: RIPJAWS_PARAMS.lungeDistance,
-            dmg: shiftDmg,
-            hitWidth: RIPJAWS_PARAMS.lungeWidth,
-            colorHex: RIPJAWS_PARAMS.colorHex,
-            knockback: 1.8
-        });
+export class RipjawsAbility extends BaseAlienAbility {
+    constructor(game) {
+        super(game, RIPJAWS_ABILITIES);
     }
+    
+    onSecondary(player) {}
+
+    onShiftPress(player) {}
 }

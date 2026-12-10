@@ -352,6 +352,9 @@ export class Game {
                     const targetPos = this.enemies[j].mesh.position.clone();
                     targetPos.y += 0.9;
                     if (p.mesh.position.distanceTo(targetPos) < p.hitRadius) {
+                        if (p.rootFrames > 0 && this.enemies[j] && this.enemies[j].applyRoot) {
+                            this.enemies[j].applyRoot(p.rootFrames);
+                        }
                         this.damageEnemy(j, p.dmg, p.isBoulder ? 2.6 : 1.2, p.mesh.position);
                         hit = true;
                         break;
