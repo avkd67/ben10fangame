@@ -95,32 +95,42 @@ export class SceneManager {
      */
     updateCamera(targetPos, activeAlienId = null) {
         const isWayBig = activeAlienId === 'way_big';
+        const isCannonbolt = activeAlienId === 'cannonbolt';
 
-        // Visuale standard vs visuale rialzata dall'alto da gigante
-        const targetOffsetY = isWayBig ? 23.5 : 10.0;
-        const targetOffsetZ = isWayBig ? 9.5 : 13.5;
-        const targetLookY = isWayBig ? 1.5 : 0.0;
+        // Per Cannonbolt: visuale fissa completamente dall'alto centrata sull'arena (50x50)
+        // L'offset Z minimo (0.01) evita il gimbal lock di Three.js su camera.lookAt
+        const goalCamPos = isCannonbolt
+            ? new THREE.Vector3(0, 45.0, 0.01)
+            : new THREE.Vector3(
+                targetPos.x,
+                targetPos.y + (isWayBig ? 23.5 : 10.0),
+                targetPos.z + (isWayBig ? 9.5 : 13.5)
+            );
 
-        if (this._camOffsetY === undefined) {
-            this._camOffsetY = targetOffsetY;
-            this._camOffsetZ = targetOffsetZ;
-            this._camLookY = targetLookY;
+        const goalLookAt = isCannonbolt
+            ? new THREE.Vector3(0, 0, 0)
+            : new THREE.Vector3(
+                targetPos.x,
+                targetPos.y + (isWayBig ? 1.5 : 0.0),
+                targetPos.z
+            );
+
+        if (!this._camPos) {
+            this._camPos = goalCamPos.clone();
+            this._camLookAt = goalLookAt.clone();
         }
 
-        this._camOffsetY = THREE.MathUtils.lerp(this._camOffsetY, targetOffsetY, 0.08);
-        this._camOffsetZ = THREE.MathUtils.lerp(this._camOffsetZ, targetOffsetZ, 0.08);
-        this._camLookY = THREE.MathUtils.lerp(this._camLookY, targetLookY, 0.08);
+        this._camPos.lerp(goalCamPos, 0.08);
+        this._camLookAt.lerp(goalLookAt, 0.08);
 
-        this.camera.position.set(
-            targetPos.x,
-            targetPos.y + this._camOffsetY,
-            targetPos.z + this._camOffsetZ
-        );
-        this.camera.lookAt(
-            targetPos.x,
-            targetPos.y + this._camLookY,
-            targetPos.z
-        );
+        // Estende la nebbia con Cannonbolt per non oscurare l'arena dall'alto (Y = 45)
+        const targetFogNear = isCannonbolt ? 48 : 22;
+        const targetFogFar = isCannonbolt ? 90 : 60;
+        this.scene.fog.near = THREE.MathUtils.lerp(this.scene.fog.near, targetFogNear, 0.08);
+        this.scene.fog.far = THREE.MathUtils.lerp(this.scene.fog.far, targetFogFar, 0.08);
+
+        this.camera.position.copy(this._camPos);
+        this.camera.lookAt(this._camLookAt);
     }
 
     /**

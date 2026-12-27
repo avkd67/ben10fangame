@@ -328,6 +328,9 @@ export class UIManager {
      * Crea la schermata di sconfitta ("YOU LOSE") con i pulsanti TRY AGAIN e MENU.
      */
     _createGameOverOverlay() {
+        const existing = document.getElementById('gameover-overlay');
+        if (existing) existing.remove();
+
         const overlay = document.createElement('div');
         overlay.id = 'gameover-overlay';
         overlay.style.cssText = `
@@ -587,8 +590,8 @@ export class UIManager {
                 const fillEl = document.getElementById(`cd-fill-${slot}`);
                 if (!cardEl || !info) continue;
 
-                // Nasconde il box se l'alieno non ha SHIFT (es. Wildmutt, Grey Matter) o se sei Ben (solo LMB)
-                if (!info.available || (slot === 'shift' && info.hasShift === false)) {
+                // Nasconde il box se lo slot è disattivato (Cannonbolt LMB/RMB), non ha SHIFT o sei Ben
+                if (!info.available || info.enabled === false || (slot === 'shift' && info.hasShift === false)) {
                     cardEl.style.display = 'none';
                     continue;
                 }

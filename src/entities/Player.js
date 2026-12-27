@@ -49,6 +49,8 @@ export class Player {
         this.swingDir = new THREE.Vector3();
         this.isIntangible = false;
 
+        this.damageReduction = 0;
+
         // Stato sequenza animata di trasformazione / detrasformazione
         this.isTransitioning = false;
         this._transitionTick = null;
@@ -162,6 +164,10 @@ export class Player {
      */
     takeDamage(amount) {
         if (this.invulnFrames > 0 || amount <= 0 || this.isTransitioning) return false;
+
+        if (this.damageReduction > 0) {
+            amount = Math.max(1, Math.round(amount * (1 - this.damageReduction)));
+        }
 
         this.hp = Math.max(0, this.hp - amount);
         this.invulnFrames = 32;
@@ -641,7 +647,7 @@ export class Player {
         const move = input.getMovementVector();
         const currentSpeed = this.isRolling ? 0.36 : this.speed;
 
-        if (this.swingPhase !== 'swinging') {
+        if (this.swingPhase !== 'swinging' && !this.isRolling) {
             if (move.x !== 0 || move.z !== 0) {
                 const forward = this.getForwardVector();
                 const right = new THREE.Vector3(-forward.z, 0, forward.x);

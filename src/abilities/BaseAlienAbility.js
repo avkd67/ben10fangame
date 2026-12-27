@@ -55,7 +55,8 @@ export class BaseAlienAbility {
      * Verifica se uno slot ('primary' | 'secondary' | 'shift') è pronto all'uso.
      */
     canUse(slot) {
-        if (slot === 'shift' && this.abilityMeta.shift.hasShift === false) return false;
+        const meta = this.abilityMeta[slot];
+        if (!meta || meta.enabled === false || meta.hasShift === false) {return false;}
         return (this.cdRemaining[slot] || 0) <= 0 && !this.activeSlots[slot];
     }
 
@@ -97,11 +98,13 @@ export class BaseAlienAbility {
             const rem = this.cdRemaining[slot] || 0;
             const max = this.cdMax[slot] || meta.cooldown || 0.01;
             const hasShift = meta.hasShift !== false;
-            const available = !isBen || slot === 'primary';
+            const enabled = meta.enabled !== false;
+            const available = (!isBen || slot === 'primary') && enabled;
 
             result[slot] = {
                 name: available ? meta.name : '—',
                 available,
+                enabled,
                 hasShift,
                 active: !!this.activeSlots[slot],
                 remainingSec: rem,

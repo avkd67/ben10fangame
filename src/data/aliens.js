@@ -98,10 +98,10 @@ export const ALIENS = [
     },
     {
         id: 'cannonbolt', name: 'Cannonbolt', modelPath: 'assets/models/aliens/cannonbolt.glb',
-        color: 0xf1c40f, scale: [1.4, 1.7, 1.4], maxHp: 5000, speed: 0.16,
+        color: 0xf1c40f, scale: [1.4, 1.7, 1.4], maxHp: 5000, speed: 0.045,
         primaryDmg: 500, primaryRange: 3.0, spinDmg: 500, spinRange: 4.2, secondaryDmg: 1000, shiftDmg: 1000,
         spinAnim: true, secondaryType: 'projectile', projColor: 0xf1c40f,
-        desc: 'E: Slam (500) | Hold E: Spin (500) | F: Energy Shot (1000) | SHIFT: Roll & Crush (1000)'
+        desc: 'SHIFT: Road Roller'
     },
     {
         id: 'wildvine', name: 'Wildvine', modelPath: 'assets/models/aliens/wildvine.glb',

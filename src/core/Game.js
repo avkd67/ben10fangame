@@ -53,12 +53,7 @@ export class Game {
         this.gameState = 'MENU';
         this.currentMode = null;
 
-        // Gestore dell'interfaccia utente
-        this.ui = new UIManager(this.events, this.input, {
-            onSelectAlien: (alien) => this.player.transform(alien),
-            onStartMode: (mode) => this.startMode(mode),
-            onReturnToMenu: () => this.returnToMenu()
-        });
+
 
         // Gestore delle ondate di nemici e spawn dei Boss
         this.waveManager = new WaveManager(this);
@@ -71,6 +66,7 @@ export class Game {
         // Nascondi il player finché non inizia una partita dal Menù Principale
         this.player.root.visible = false;
 
+        // Gestore dell'interfaccia utente
         this.ui = new UIManager(this.events, this.input, {
             abilities: this.abilities,
             onSelectAlien: (alien) => this.player.transform(alien),
