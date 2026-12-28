@@ -150,7 +150,7 @@ export const ALIENS = [
         color: 0x5d6d7e, scale: [1.5, 2.4, 1.5], maxHp: 5000, speed: 0.13,
         primaryDmg: 500, primaryRange: 3.2, spinDmg: 500, spinRange: 4.4, secondaryDmg: 1000, shiftDmg: 1000,
         spinAnim: false, primaryColor: 0x3498db, secondaryType: 'projectile', projColor: 0x3498db,
-        desc: 'E: Fist (500) | Hold E: Lightning Ring (500) | F: Electromagnetic Bolt (1000)'
+        desc: 'E: Fist (500) | Hold E: Lightning Ring (500) | Hold RMB/F: Charged Storm (600-2200) | SHIFT: Arc Surge (1000)'
     },
     {
         id: 'eye_guy', name: 'Eye Guy', modelPath: 'assets/models/aliens/eye_guy.glb',

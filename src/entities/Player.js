@@ -48,6 +48,7 @@ export class Player {
         this.swingRadius = 0;
         this.swingDir = new THREE.Vector3();
         this.isIntangible = false;
+        this.isMovementLocked = false;
 
         this.damageReduction = 0;
 
@@ -243,6 +244,7 @@ export class Player {
         this._blinkPhase = 0;
         this.speed = alien.speed;
         this.isIntangible = false;
+        this.isMovementLocked = false;
         this.swingPhase = 'none';
 
         this.maxHp = alien.maxHp || 5000;
@@ -342,6 +344,7 @@ export class Player {
             this.game.vfx.vineLine.visible = false;
         }
         this.isIntangible = false;
+        this.isMovementLocked = false;
         this.root.visible = true;
 
         this.maxHp = BEN_CONFIG.maxHp;
@@ -386,6 +389,7 @@ export class Player {
             this.game.vfx.vineLine.visible = false;
         }
         this.isIntangible = false;
+        this.isMovementLocked = false;
         this.root.visible = true;
         this.position.set(0, 0, 0);
 
@@ -499,7 +503,7 @@ export class Player {
      */
     handleJumpPress() {
         const upg = this.game.abilities.get('upgrade');
-        if (this.isGrounded && !(upg && upg.possessed) && this.swingPhase === 'none') {
+        if (this.isGrounded && !(upg && upg.possessed) && this.swingPhase === 'none' && !this.isMovementLocked) {
             this.velocityY = 0.28;
             this.isGrounded = false;
         }
@@ -632,7 +636,7 @@ export class Player {
         if (this.spinVisualFrames > 0) {
             this.spinVisualFrames--;
             this.root.rotation.y += 0.55;
-        } else if (input.hasMouseMoved && this.swingPhase !== 'swinging') {
+        } else if (input.hasMouseMoved && this.swingPhase !== 'swinging' && !this.isMovementLocked) {
             const aimWorld = this.game.sceneManager.getMouseWorldPoint(input.mouseNDC, activeM.position.y);
             if (aimWorld) {
                 const dx = aimWorld.x - activeM.position.x;
@@ -647,7 +651,7 @@ export class Player {
         const move = input.getMovementVector();
         const currentSpeed = this.isRolling ? 0.36 : this.speed;
 
-        if (this.swingPhase !== 'swinging' && !this.isRolling) {
+        if (this.swingPhase !== 'swinging' && !this.isRolling && !this.isMovementLocked) {
             if (move.x !== 0 || move.z !== 0) {
                 const forward = this.getForwardVector();
                 const right = new THREE.Vector3(-forward.z, 0, forward.x);
